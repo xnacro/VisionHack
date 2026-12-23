@@ -1,0 +1,6 @@
+/server/private/
+.env
+.env.*
+!.env.example
+__pycache__/
+/docx/
