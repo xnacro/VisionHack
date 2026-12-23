@@ -62,3 +62,7 @@ class Baseline(unittest.TestCase):
         result = extract("budget दो हजार, maximum 3000")
         self.assertIsNone(result["needs"].budget)
         self.assertTrue(result["warnings"])
+
+    def test_punctuation_preserves_words(self):
+        self.assertEqual(extract("black,medium budget 2,500")["needs"],
+                         Needs(color="Black", size="Medium", budget=2500))

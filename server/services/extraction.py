@@ -11,7 +11,7 @@ TERMS = {
 
 
 def extract(text):
-    text = text.lower().replace(",", "")
+    text = re.sub(r"(?<=\d),(?=\d)", "", text.lower())
     budget, mentions, conflict = spending_limit(text)
     needs = Needs(budget=budget)
     warnings = []
