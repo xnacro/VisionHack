@@ -1,5 +1,6 @@
 import {useState} from 'react'
 import {History, RotateCcw, Play, ShieldCheck} from 'lucide-react'
+import {Coaching} from './DecisionMap'
 import {api, display} from './api'
 
 const labels={color:'Color',shape:'Shape',budget:'Budget',size:'Size',max_days:'Delivery',rx:'Prescription'}
@@ -40,6 +41,10 @@ export function Replay({events,restore,clear}) {
           {event.snapshot.result && <p>{event.snapshot.result.eligible} eligible · {event.snapshot.result.ms} ms for catalog checks</p>}
         </section>
       </div>}
+    <Coaching events={events} inspect={i=>{
+      setIndex(i)
+      document.querySelector('.snapshot')?.scrollIntoView({behavior:'smooth',block:'center'})
+    }}/>
   </>
 }
 

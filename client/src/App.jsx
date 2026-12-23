@@ -1,6 +1,8 @@
 import {useEffect, useRef, useState} from 'react'
 import {ArrowRight, Check, ChevronRight, MessageCircle, Send, ShieldCheck, SlidersHorizontal, Sparkles, UserRound} from 'lucide-react'
 import {api, empty, display} from './api'
+import {DecisionMap} from './DecisionMap'
+import {ReviewQueue} from './ReviewQueue'
 import {Rescue} from './Rescue'
 import {Navigation, Desk} from './Desk'
 import '@fontsource-variable/outfit'
@@ -208,6 +210,7 @@ export default function App() {
       {error && <div role="alert" className="warning">{error}</div>}
       {page==='Replay' && <Replay events={events} restore={restore} clear={()=>setEvents([])}/>}
       {page==='Evaluate' && <Evaluation frames={lib.frames}/>}
+      {page==='Evaluate' && lib.source==='Practice catalog' && <ReviewQueue lib={lib}/>}
       {page==='Catalog' && <Catalog frames={lib.frames} select={setSelected}/>}
       {page==='Consultation' && <>
         <Desk session={session} lib={lib} locked={busy||recording} example={example} viewCatalog={()=>setPage('Catalog')}/>
@@ -246,6 +249,7 @@ export default function App() {
           </section>
           <Review session={session} lib={lib} edit={edit} confirm={confirm} busy={busy||recording}/>
         </fieldset>
+        <DecisionMap session={session} comparison={comparison} chosen={chosen}/>
         {busy && <p role="status">Checking details…</p>}
         {!recording && session.result && session.result.matches.length>0 && <>
           <div className="spread heading"><h2><Check/>Matching frames</h2><button onClick={()=>setPage('Catalog')}>View catalog<ChevronRight size={16}/></button></div>
