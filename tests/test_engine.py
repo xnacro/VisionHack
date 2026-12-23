@@ -41,3 +41,24 @@ class Baseline(unittest.TestCase):
         r = extract("फ्रेम दो हजार रुपये")
         self.assertTrue(r["mentions"])
         self.assertIsNone(r["needs"].budget)
+
+    def test_numeric_quote_is_not_a_budget(self):
+        result = extract("This frame costs ₹3,200")
+        self.assertIsNone(result["needs"].budget)
+        self.assertEqual(result["mentions"], ["₹3200"])
+
+    def test_explicit_limit_beats_store_quote(self):
+        result = extract("Frame ₹3,200 hai. Budget दो हजार पांच सौ है")
+        self.assertEqual(result["needs"].budget, 2500)
+        self.assertEqual(result["mentions"], ["₹3200"])
+
+    def test_spoken_limit(self):
+        for phrase, price in [("ढाई हज़ार तक", 2500), ("budget do hazaar", 2000),
+                              ("पंद्रह सौ रुपये तक", 1500), ("under INR 2,500", 2500)]:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(extract(phrase)["needs"].budget, price)
+
+    def test_mixed_limits_require_review(self):
+        result = extract("budget दो हजार, maximum 3000")
+        self.assertIsNone(result["needs"].budget)
+        self.assertTrue(result["warnings"])
