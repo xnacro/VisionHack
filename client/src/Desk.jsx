@@ -3,19 +3,13 @@ import { price } from './api'
 
 const pages = ['Consultation', 'Catalog', 'Replay', 'Evaluate', 'Governance']
 
-export function Navigation({ page, setPage, locked, source, reset }) {
+export function Navigation({ page, setPage, locked, reset }) {
   return (
     <header>
       <nav>
         <div className="brand">
           <img src="/caralays.svg" alt="" width="40" height="40" />
-          <div>
-            Caralays
-            <small>
-              <i />
-              {source}
-            </small>
-          </div>
+          <div>Caralays</div>
         </div>
         <div className="tabs">
           {pages.map((title) => (

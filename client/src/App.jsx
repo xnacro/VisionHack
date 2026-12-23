@@ -24,7 +24,7 @@ import '@fontsource-variable/outfit'
 import { Replay, Evaluation } from './History'
 import Voice from './Voice'
 import { Catalog, Offer } from './Catalog'
-import '@fontsource-variable/manrope'
+import '@fontsource-variable/plus-jakarta-sans'
 import './App.css'
 
 const rx = ['Unknown', 'Verified', 'Missing', 'Not required']
@@ -675,7 +675,6 @@ export default function App() {
         page={page}
         setPage={setPage}
         locked={busy || recording}
-        source={lib.source}
         reset={reset}
       />
       <main className={page === 'Consultation' ? 'wideMain' : ''}>
