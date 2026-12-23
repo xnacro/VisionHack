@@ -2,21 +2,23 @@ from time import perf_counter
 
 from fastapi import APIRouter, HTTPException
 
-from ..models.consultation import Input, Needs, Turn
+from ..models.consultation import Input, Needs, Turn, Offer
+from ..services.guards import review
 from ..services.context import update
-from ..repositories.catalog import DB, DEMO, load
+from ..repositories.catalog import PRACTICE, DEMO, load
 from ..services.language import MODEL, available, interpret
 from ..services.recommendations import decide
 
 router = APIRouter(prefix="/api")
 transcripts, products = load()
+inventory = {p["id"]: p for p in products}
 options = {k: sorted({p[k] for p in products if p[k]}) for k in ("color","shape","size")}
 
 
 @router.get("/library")
 def library():
     return {"ids": list(transcripts), "count": len(products), "demo": DEMO,
-            "source": "Practice catalog" if DB.exists() else "Synthetic demo",
+            "source": "Practice catalog" if PRACTICE else "Synthetic demo",
             "options": options, "model": MODEL if available() else None}
 
 
@@ -42,3 +44,16 @@ def check(needs: Needs):
 @router.post("/turn")
 def turn(data: Turn):
     return update(data, options)
+
+
+@router.get("/catalog")
+def catalog():
+    return products
+
+
+@router.post("/offer")
+def offer(data: Offer):
+    product = inventory.get(data.product_id)
+    if not product:
+        raise HTTPException(404, "Unknown frame")
+    return review(product, data)

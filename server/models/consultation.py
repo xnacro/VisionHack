@@ -6,7 +6,14 @@ class Needs(BaseModel):
     color: str = Field("", max_length=50)
     shape: str = Field("", max_length=50)
     size: str = Field("", max_length=50)
+    max_days: int | None = Field(None, ge=1, le=30)
     rx: Literal["Unknown", "Verified", "Missing", "Not required"] = "Unknown"
+
+
+class Offer(BaseModel):
+    needs: Needs
+    product_id: str = Field(min_length=1, max_length=100)
+    discount: int = Field(0, ge=0, le=100)
 
 
 class Input(BaseModel):

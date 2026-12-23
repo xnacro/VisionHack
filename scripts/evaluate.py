@@ -2,7 +2,7 @@
 import json
 from time import perf_counter
 
-from server.repositories.catalog import DB, load
+from server.repositories.catalog import PRACTICE, load
 from server.services.extraction import extract
 from server.services.recommendations import decide
 
@@ -55,7 +55,7 @@ if __name__ == "__main__":
     transcripts, _ = load()
     checks = scenarios()
     print(json.dumps({
-        "source": "local practice set" if DB.exists() else "synthetic demo",
+        "source": "local practice set" if PRACTICE else "synthetic demo",
         "unlabelled_coverage": coverage(transcripts.values()),
         "synthetic_checks": checks,
     }, indent=2))
