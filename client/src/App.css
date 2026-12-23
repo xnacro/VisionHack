@@ -85,3 +85,14 @@ dialog p{margin:10px 0 16px}
 }
 .stop{color:#b02d32;background:#ffedee}
 @media(max-width:650px){.composer .spread{flex-wrap:wrap;gap:6px}.composer .line{margin-left:auto}}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.metrics h2{font-size:25px;margin-top:8px}
+.timeline{display:flex;flex-direction:column;gap:10px;max-height:480px;overflow:auto;margin-top:16px}
+.timeline button{display:block;text-align:left}
+.timeline button.current{background:#f0eeff;border-color:#a29bf1}
+.row{padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.snapshot input{width:100%;padding:0;margin:20px auto;accent-color:#5546d8}
+.snapshot h3,.snapshot .bubble{margin-bottom:16px}
+.snapshot .bubble{max-height:160px;overflow:auto}
+.snapshot p{margin:10px 0}
+@media(max-width:800px){.metrics{grid-template-columns:1fr 1fr}.tabs{gap:2px}.tabs button{flex-direction:column;gap:4px;padding:7px 5px}}

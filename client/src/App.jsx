@@ -1,12 +1,14 @@
 import {useEffect, useRef, useState} from 'react'
 import {ArrowRight, AudioLines, Check, ChevronRight, Glasses, MessageCircle, Plus, Send, ShieldCheck, SlidersHorizontal, Sparkles, UserRound} from 'lucide-react'
 import {api, empty, display} from './api'
+import {History, FlaskConical} from 'lucide-react'
+import {Replay, Evaluation} from './History'
 import Voice from './Voice'
 import {Catalog, Frame, Offer} from './Catalog'
 import '@fontsource-variable/manrope'
 import './App.css'
 
-const pages = [['Consultation',MessageCircle], ['Catalog',Glasses]]
+const pages = [['Consultation',MessageCircle], ['Catalog',Glasses], ['Replay',History], ['Evaluate',FlaskConical]]
 const rx = ['Unknown','Verified','Missing','Not required']
 const blank = {needs:empty,log:[],source:'',confirmed:false,result:null}
 const instructions = {
@@ -74,6 +76,15 @@ function Thread({log}) {
 
 export default function App() {
   const [lib,setLib]=useState(null)
+  const [events,setEvents]=useState([])
+  function capture(snapshot,type,title,extra={}) {
+    const time=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})
+    setEvents(list=>[...list.slice(-99),{snapshot,type,title,time,...extra}])
+  }
+  function restore(snapshot) {
+    reset()
+    setSession(snapshot)
+  }
   const [page,setPage]=useState('Consultation')
   const [session,setSession]=useState(blank)
   const [text,setText]=useState('')
@@ -89,7 +100,9 @@ export default function App() {
       const first=await api('turn',{text:data.demo})
       if(active) {
         setLib({...data,frames})
-        setSession({...blank,source:'sample',needs:first.needs,log:[{...first,text:data.demo,speaker:'Customer'}]})
+        const initial={...blank,source:'sample',needs:first.needs,log:[{...first,text:data.demo,speaker:'Customer'}]}
+        setSession(initial)
+        capture(initial,'Turn','Sample request')
       }
     }).catch(err=>{if(active)setError(err.message)})
     return ()=>{active=false}
@@ -107,8 +120,10 @@ export default function App() {
       const prior=source ? blank : session
       const role=source?'Transcript':speaker
       const response=await api('turn',{text:message,speaker:role,previous:prior.needs,use_model:model})
-      setSession({...prior,needs:response.needs,confirmed:false,result:null,source:source||prior.source,
-        log:[...prior.log,{...response,text:message,speaker:role}]})
+      const next={...prior,needs:response.needs,confirmed:false,result:null,source:source||prior.source,
+        log:[...prior.log,{...response,text:message,speaker:role}]}
+      setSession(next)
+      capture(next,'Turn',role+' · '+response.engine)
       setText('')
     })
   }
@@ -123,7 +138,9 @@ export default function App() {
   function confirm() {
     run(async()=>{
       const result=await api('check',session.needs)
-      setSession({...session,result,confirmed:true})
+      const reviewed={...session,result,confirmed:true}
+      setSession(reviewed)
+      capture(reviewed,'Catalog check',result.action)
     })
   }
   if(!lib)return <main>{error||'Opening Caralays…'}</main>
@@ -135,6 +152,8 @@ export default function App() {
     </nav></header>
     <main>
       {error && <div role="alert" className="warning">{error}</div>}
+      {page==='Replay' && <Replay events={events} restore={restore} clear={()=>setEvents([])}/>}
+      {page==='Evaluate' && <Evaluation frames={lib.frames}/>}
       {page==='Catalog' && <Catalog frames={lib.frames} select={setSelected}/>}
       {page==='Consultation' && <>
         <div className="spread heading"><div><h1>Store consultation</h1>
@@ -173,7 +192,7 @@ export default function App() {
           <div className="frames picks">{session.result.matches.map(item=><Frame key={item.id} item={item} select={setSelected}/>)}</div>
         </>}
       </>}
-      {selected && <Offer item={selected} needs={session.needs} close={()=>setSelected(null)} record={()=>{}}/>}
+      {selected && <Offer item={selected} needs={session.needs} close={()=>setSelected(null)} record={(offer,discount)=>capture(session,'Offer',offer.product.name+' · '+offer.status,{offer,discount})}/>}
     </main>
   </>
 }
