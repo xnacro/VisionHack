@@ -3,9 +3,10 @@ import { Mic, Square } from 'lucide-react'
 
 const rate = 16000
 
-async function speech(chunks, language) {
-  const response = await fetch('/api/speech?language=' + language, {
+async function speech(chunks, language, consented) {
+  const response = await fetch('/api/speech?language=' + language + '&consent=' + (consented ? 'true' : 'false'), {
     method: 'POST',
+    headers: consented ? { 'X-Recording-Consent': 'true' } : {},
     body: new Blob(chunks, { type: 'application/octet-stream' }),
   })
   const data = await response.json()
@@ -23,7 +24,7 @@ function flush(rec) {
   if (!send) return
   rec.queue = rec.queue
     .then(async () => {
-      const words = await speech(chunks, rec.language)
+      const words = await speech(chunks, rec.language, rec.consented)
       if (rec.live) rec.session = await rec.submit(words, rec.session)
       else rec.append(words)
     })
@@ -48,6 +49,7 @@ export default function Voice({ append, onError, onBusy, live, submit, session }
   const current = useRef(null)
   const [stage, setStage] = useState('idle')
   const [language, setLanguage] = useState('auto')
+  const [consented, setConsented] = useState(false)
   function release() {
     const rec = current.current
     if (!rec) return
@@ -75,6 +77,10 @@ export default function Voice({ append, onError, onBusy, live, submit, session }
     onBusy(false)
   }
   async function start() {
+    if (!consented) {
+      onError('Confirm recording consent before starting the microphone.')
+      return
+    }
     onError('')
     setStage('starting')
     onBusy(true)
@@ -89,6 +95,7 @@ export default function Voice({ append, onError, onBusy, live, submit, session }
         submit,
         session,
         language,
+        consented,
         append,
         onError,
       }
@@ -117,6 +124,16 @@ export default function Voice({ append, onError, onBusy, live, submit, session }
   }
   return (
     <>
+      <label className="line" title="Explicit speaker consent required before audio transcription">
+        <input
+          type="checkbox"
+          aria-label="Recording consent confirmed"
+          checked={consented}
+          disabled={stage !== 'idle'}
+          onChange={(e) => setConsented(e.target.checked)}
+        />
+        <small>Consent</small>
+      </label>
       <select
         className="language"
         aria-label="Recording language"
@@ -131,7 +148,14 @@ export default function Voice({ append, onError, onBusy, live, submit, session }
       {stage === 'idle' ? (
         <button
           aria-label="Record a turn"
-          title={live ? 'Start hands-free turns' : 'Record up to 30 seconds'}
+          disabled={!consented}
+          title={
+            !consented
+              ? 'Confirm recording consent first'
+              : live
+                ? 'Start hands-free turns'
+                : 'Record up to 30 seconds'
+          }
           onClick={start}
         >
           <Mic size={16} />

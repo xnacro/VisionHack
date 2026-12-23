@@ -1,11 +1,15 @@
 from time import perf_counter
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
-from ..models.consultation import Input, Needs, Offer, Turn
+from ..models.consultation import APPROVED_ACTIONS, Input, Needs, Offer, ReviewLabel, Split, Turn
+from ..repositories import audit
 from ..repositories.catalog import DEMO, PRACTICE, load
 from ..repositories.reviews import save
+from ..repositories.stock import build_stock_provider
+from ..services.auth import Actor, optional_or_required_actor
 from ..services.context import update
+from ..services.guards import POLICY_VERSION
 from ..services.language import LOCAL, MODEL, available, interpret
 from ..services.recommendations import decide
 from ..services.recovery import compare
@@ -15,6 +19,7 @@ from ..services.validation import score_reviews
 router = APIRouter(prefix="/api")
 transcripts, products = load()
 inventory = {p["id"]: p for p in products}
+stock_provider = build_stock_provider(inventory)
 options = {k: sorted({p[k] for p in products if p[k]}) for k in ("color", "shape", "size")}
 
 
@@ -29,13 +34,17 @@ def library():
         "options": options,
         "voice": ready(),
         "model": MODEL if available() else None,
+        "policy_version": POLICY_VERSION,
+        "approved_actions": list(APPROVED_ACTIONS),
     }
 
 
 @router.get("/transcripts/{key}")
-def transcript(key: int):
+def transcript(key: int, actor: Actor = Depends(optional_or_required_actor)):
     if key not in transcripts:
+        audit.log_event("transcript_read", str(key), actor.user_id, actor.role, "not_found")
         raise HTTPException(404, "Unknown transcript")
+    audit.log_event("transcript_read", str(key), actor.user_id, actor.role, "ok")
     return {"text": transcripts[key]}
 
 
@@ -67,24 +76,31 @@ def offer(data: Offer):
     if not product:
         raise HTTPException(404, "Unknown frame")
     start = perf_counter()
-    decision = compare(products, product, data)
+    decision = compare(products, product, data, stock_provider=stock_provider)
     return {**decision, "ms": round((perf_counter() - start) * 1000, 2)}
 
 
 @router.get("/reviews")
-def reviews():
+def reviews(use_model: bool = False, split: Split | None = None):
     if not PRACTICE:
         raise HTTPException(404, "Practice data required")
-    return score_reviews(transcripts, options)
+    return score_reviews(
+        transcripts, options, use_model=use_model, split=split, products=products
+    )
 
 
 @router.post("/reviews/{key}")
-def review_transcript(key: int, expected: Needs):
+def review_transcript(
+    key: int,
+    expected: ReviewLabel,
+    actor: Actor = Depends(optional_or_required_actor),
+):
     if not PRACTICE or key not in transcripts:
         raise HTTPException(404, "Practice transcript required")
     for field, values in options.items():
         value = getattr(expected, field)
         if value and value not in values:
             raise HTTPException(422, "Choose a catalog value or leave the field blank.")
-    save(transcripts[key], expected)
-    return score_reviews(transcripts, options)
+    save(transcripts[key], expected, split=expected.split, reviewer=expected.reviewer or actor.user_id)
+    audit.log_event("review_save", str(key), actor.user_id, actor.role, "ok")
+    return score_reviews(transcripts, options, products=products)

@@ -1,7 +1,7 @@
 import { ArrowUpRight, Plus, Sparkles } from 'lucide-react'
 import { price } from './api'
 
-const pages = ['Consultation', 'Catalog', 'Replay', 'Evaluate']
+const pages = ['Consultation', 'Catalog', 'Replay', 'Evaluate', 'Governance']
 
 export function Navigation({ page, setPage, locked, source, reset }) {
   return (

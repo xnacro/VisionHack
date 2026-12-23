@@ -1,4 +1,3 @@
-"""Run from the project root with python -m scripts.evaluate."""
 import json
 from time import perf_counter
 

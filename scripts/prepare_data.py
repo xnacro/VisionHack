@@ -1,4 +1,3 @@
-"""Prepare Caralays local practice data from a saved GrowthX handbook HTML."""
 import base64
 import csv
 import io

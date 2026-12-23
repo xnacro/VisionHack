@@ -14,8 +14,16 @@ export function Glasses({ frame }) {
     }[frame.color] || '#202237'
   const radius = { Round: 34, Rectangle: 10, Square: 14, Aviator: 25 }[frame.shape] || 17
   const height = frame.shape === 'Rectangle' ? 40 : 55
+  const description = [
+    frame.color || 'Uncolored',
+    frame.shape || 'unspecified shape',
+    'eyewear frame illustration',
+    frame.size ? 'in ' + frame.size + ' fit' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
   return (
-    <svg className="glasses" viewBox="0 0 220 100" aria-hidden="true">
+    <svg className="glasses" viewBox="0 0 220 100" role="img" aria-label={description}>
       <g stroke={ink} fill="none" strokeLinecap="round">
         <path d="M16 35L157 17q15-3 22 9M204 35L63 17Q48 14 41 26" strokeWidth="4" opacity=".65" />
         <path d="M94 40Q110 32 126 40M10 34H21M199 34H210" strokeWidth="7" />
@@ -107,7 +115,7 @@ export function Catalog({ frames, select }) {
   )
 }
 
-export function Offer({ item, needs, close, record, compare }) {
+export function Offer({ item, needs, close, record, compare, requestApproval }) {
   const [discount, setDiscount] = useState(0)
   const [answer, setAnswer] = useState(null)
   const [checking, setChecking] = useState(false)
@@ -178,6 +186,29 @@ export function Offer({ item, needs, close, record, compare }) {
           {answer.reasons.map((r) => (
             <div key={r}>{r}</div>
           ))}
+          {answer.stock_check && (
+            <small>
+              Stock source: {answer.stock_check.source} ·{' '}
+              {answer.stock_check.stale ? 'Stale' : 'Fresh'}
+            </small>
+          )}
+          {answer.status === 'Manager review' && (
+            <>
+              <small>
+                Requires a separate manager approval bound to this frame, price, discount, and policy
+                version ({answer.policy_version || 'policy-v2'}).
+              </small>
+              {requestApproval && (
+                <button
+                  type="button"
+                  className="full"
+                  onClick={() => requestApproval(item, Number(discount) || 0)}
+                >
+                  Open Governance to request approval
+                </button>
+              )}
+            </>
+          )}
         </div>
       )}
       {answer?.status === 'Blocked' && (

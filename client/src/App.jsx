@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
   Check,
@@ -13,6 +13,7 @@ import {
 import { api, empty, display } from './api'
 import { DecisionMap } from './DecisionMap'
 import { ReviewQueue } from './ReviewQueue'
+import { Governance } from './Governance'
 import { Rescue } from './Rescue'
 import { Navigation, Desk } from './Desk'
 import '@fontsource-variable/outfit'
@@ -209,14 +210,37 @@ function Thread({ log }) {
 export default function App() {
   const [lib, setLib] = useState(null)
   const [events, setEvents] = useState([])
-  function capture(snapshot, type, title, extra = {}) {
-    const time = new Date().toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    })
-    setEvents((list) => [...list.slice(-99), { snapshot, type, title, time, ...extra }])
-  }
+  const [sessionId] = useState(() =>
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : 'session-' + Math.random().toString(36).slice(2),
+  )
+  const capture = useCallback(
+    (snapshot, type, title, extra = {}) => {
+      const time = new Date().toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+      setEvents((list) => [...list.slice(-99), { snapshot, type, title, time, ...extra }])
+      const lastTurn = type === 'Turn' ? snapshot.log.at(-1) : null
+      api('replay', {
+        session_id: sessionId,
+        event_type: type,
+        title,
+        needs: snapshot.needs,
+        action: snapshot.result?.action || null,
+        status: extra.offer?.status || null,
+        product_id: extra.offer?.product?.id || null,
+        discount: Number(extra.discount) || 0,
+        reasons: extra.offer?.reasons || [],
+        engine: lastTurn?.engine || null,
+        model_version: lastTurn && lastTurn.engine !== 'Rules' ? lastTurn.engine : null,
+        elapsed_ms: lastTurn?.elapsed_ms ?? snapshot.result?.ms ?? null,
+      }).catch(() => {})
+    },
+    [sessionId],
+  )
   function restore(snapshot) {
     reset()
     setSession(snapshot)
@@ -232,6 +256,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [comparison, setComparison] = useState(null)
   const [chosen, setChosen] = useState(null)
+  const [prefillOffer, setPrefillOffer] = useState(null)
   function forgetOffer() {
     setComparison(null)
     setChosen(null)
@@ -260,7 +285,7 @@ export default function App() {
     return () => {
       active = false
     }
-  }, [])
+  }, [capture])
   async function run(task) {
     setError('')
     setBusy(true)
@@ -419,10 +444,15 @@ export default function App() {
             {error}
           </div>
         )}
-        {page === 'Replay' && <Replay events={events} restore={restore} clear={() => setEvents([])} />}
-        {page === 'Evaluate' && <Evaluation frames={lib.frames} />}
+        {page === 'Replay' && (
+          <Replay events={events} restore={restore} clear={() => setEvents([])} sessionId={sessionId} />
+        )}
+        {page === 'Evaluate' && (
+          <Evaluation frames={lib.frames} source={lib.source} policyVersion={lib.policy_version} />
+        )}
         {page === 'Evaluate' && lib.source === 'Practice catalog' && <ReviewQueue lib={lib} />}
         {page === 'Catalog' && <Catalog frames={lib.frames} select={setSelected} />}
+        {page === 'Governance' && <Governance session={session} prefillOffer={prefillOffer} />}
         {page === 'Consultation' && (
           <>
             <Desk
@@ -616,6 +646,11 @@ export default function App() {
             item={selected}
             needs={session.needs}
             close={() => setSelected(null)}
+            requestApproval={(product, disc) => {
+              setPrefillOffer({ product, discount: disc })
+              setSelected(null)
+              setPage('Governance')
+            }}
             record={(offer, discount) =>
               capture(session, 'Offer', offer.product.name + ' · ' + offer.status, { offer, discount })
             }

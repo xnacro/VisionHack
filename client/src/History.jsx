@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { History, RotateCcw, Play, ShieldCheck } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { History, RotateCcw, Play, ShieldCheck, Trash2 } from 'lucide-react'
 import { Coaching } from './DecisionMap'
 import { api, display } from './api'
 
@@ -12,8 +12,34 @@ const labels = {
   rx: 'Prescription',
 }
 
-export function Replay({ events, restore, clear }) {
+export function Replay({ events, restore, clear, sessionId }) {
   const [index, setIndex] = useState(events.length - 1)
+  const [saved, setSaved] = useState([])
+  const [showSummary, setShowSummary] = useState(false)
+  const [savedNotice, setSavedNotice] = useState('')
+  useEffect(() => {
+    api('replay?limit=25')
+      .then((data) => setSaved(data.events || []))
+      .catch((e) => setSavedNotice(e.message))
+  }, [events.length])
+  async function removeSaved(eventId) {
+    try {
+      await fetch('/api/replay/' + encodeURIComponent(eventId), { method: 'DELETE' })
+      setSaved((list) => list.filter((item) => item.event_id !== eventId))
+    } catch (e) {
+      setSavedNotice(e.message)
+    }
+  }
+  async function purgeSession() {
+    if (!sessionId) return
+    try {
+      await fetch('/api/privacy/sessions/' + encodeURIComponent(sessionId), { method: 'DELETE' })
+      setSaved((list) => list.filter((item) => item.session_id !== sessionId))
+      setSavedNotice('Deleted saved metadata for this session.')
+    } catch (e) {
+      setSavedNotice(e.message)
+    }
+  }
   const event = events[index]
   const offers = events.filter((e) => e.offer)
   const times = events.filter((e) => e.type === 'Turn').map((e) => e.snapshot.log.at(-1).elapsed_ms)
@@ -133,6 +159,90 @@ export function Replay({ events, restore, clear }) {
           document.querySelector('.snapshot')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
         }}
       />
+      <section className="panel">
+        <div className="spread">
+          <h2>Saved decision metadata</h2>
+          <button disabled={!saved.length} onClick={purgeSession}>
+            <Trash2 size={15} />
+            Delete current session
+          </button>
+        </div>
+        <small>Persisted locally without raw audio or transcripts. Survives server restarts.</small>
+        <label className="line">
+          <input
+            type="checkbox"
+            checked={showSummary}
+            onChange={(e) => setShowSummary(e.target.checked)}
+          />
+          <small>Show opt-in coaching summary across saved consultations</small>
+        </label>
+        {showSummary && (() => {
+          const blocked = saved.filter((i) => i.status === 'Blocked').length
+          const escalations = saved.filter((i) => i.status === 'Manager review').length
+          const timed = saved.map((i) => i.elapsed_ms).filter((v) => typeof v === 'number')
+          const avgSaved = timed.length
+            ? Math.round(timed.reduce((a, b) => a + b, 0) / timed.length) + ' ms'
+            : '—'
+          const reasonCounts = {}
+          for (const item of saved) {
+            for (const reason of item.reasons || []) {
+              reasonCounts[reason] = (reasonCounts[reason] || 0) + 1
+            }
+          }
+          const topReasons = Object.entries(reasonCounts)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 3)
+          return (
+            <div className="panel">
+              <div className="metrics">
+                <div>
+                  <small>Saved events</small>
+                  <h2>{saved.length}</h2>
+                </div>
+                <div>
+                  <small>Blocked offers</small>
+                  <h2>{blocked}</h2>
+                </div>
+                <div>
+                  <small>Manager reviews</small>
+                  <h2>{escalations}</h2>
+                </div>
+                <div>
+                  <small>Mean latency</small>
+                  <h2>{avgSaved}</h2>
+                </div>
+              </div>
+              {topReasons.length > 0 && (
+                <small>
+                  Top recurring guard reasons:{' '}
+                  {topReasons.map(([r, c]) => r + ' (' + c + ')').join(' · ')}
+                </small>
+              )}
+              <small>Aggregate rule patterns only — not an employee performance score.</small>
+            </div>
+          )
+        })()}
+        {savedNotice && <div role="status">{savedNotice}</div>}
+        {!saved.length && <div className="empty">No persisted events yet.</div>}
+        {saved.map((item) => (
+          <div className="spread row" key={item.event_id}>
+            <div>
+              <b>{item.title}</b>
+              <small>
+                {item.event_type} · {item.rule_version}
+                {item.model_version ? ' · ' + item.model_version : ''} · {item.created_at}
+              </small>
+            </div>
+            <button
+              className="icon"
+              aria-label={'Delete event ' + item.event_id}
+              onClick={() => removeSaved(item.event_id)}
+            >
+              <Trash2 size={15} />
+            </button>
+          </div>
+        ))}
+      </section>
     </>
   )
 }
@@ -210,8 +320,9 @@ async function evaluate(frames) {
   return rows
 }
 
-export function Evaluation({ frames }) {
+export function Evaluation({ frames, source, policyVersion }) {
   const [rows, setRows] = useState([])
+  const [ranAt, setRanAt] = useState(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   async function run() {
@@ -220,11 +331,21 @@ export function Evaluation({ frames }) {
     setRows([])
     try {
       setRows(await evaluate(frames))
+      setRanAt(new Date().toISOString())
     } catch (e) {
       setError(e.message)
     } finally {
       setPending(false)
     }
+  }
+  const proofPayload = {
+    generated_at: ranAt,
+    source: source || 'unknown',
+    policy_version: policyVersion || 'unknown',
+    environment: { user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown' },
+    passed: rows.filter((r) => r.pass).length,
+    total: rows.length,
+    checks: rows,
   }
   return (
     <>
@@ -270,7 +391,8 @@ export function Evaluation({ frames }) {
           <a
             download="caralays-checks.json"
             href={
-              'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(rows, null, 2))
+              'data:application/json;charset=utf-8,' +
+              encodeURIComponent(JSON.stringify(proofPayload, null, 2))
             }
           >
             Download results
