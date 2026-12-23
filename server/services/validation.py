@@ -11,7 +11,10 @@ def score_reviews(transcripts, options):
         if expected is None:
             continue
         actual = update(Turn(text=text, speaker="Transcript"), options)["needs"]
-        errors = [field for field in FIELDS if expected[field] != getattr(actual,field)]
+        errors = [field for field in FIELDS if expected[field] != getattr(actual, field)]
         results.append({"id": key, "differences": errors})
-    return {"count": len(results), "matched": sum(not r["differences"] for r in results),
-            "results": results}
+    return {
+        "count": len(results),
+        "matched": sum(not r["differences"] for r in results),
+        "results": results,
+    }

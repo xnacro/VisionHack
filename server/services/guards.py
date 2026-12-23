@@ -9,7 +9,9 @@ def guard(product, needs):
     if not needs.size:
         reasons.append("Size unconfirmed")
     for field in ("size", "color", "shape"):
-        if field in needs.excluded and (not product[field] or product[field] in needs.excluded[field]):
+        if field in needs.excluded and (
+            not product[field] or product[field] in needs.excluded[field]
+        ):
             reasons.append(f"Excluded {field} or unknown value")
         if getattr(needs, field) and product[field] != getattr(needs, field):
             reasons.append(field.title() + " mismatch")

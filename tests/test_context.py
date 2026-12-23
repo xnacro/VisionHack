@@ -11,7 +11,9 @@ class ContextTests(TestCase):
     def test_change_only_one_preference(self):
         result = update(Turn(previous=self.original, text="Actually transparent please"), {})
         self.assertEqual(result["needs"], self.original.model_copy(update={"color": "Transparent"}))
-        self.assertEqual(result["changes"], [{"field":"color","before":"Black","after":"Transparent"}])
+        self.assertEqual(
+            result["changes"], [{"field": "color", "before": "Black", "after": "Transparent"}]
+        )
 
     def test_associate_does_not_overwrite_budget(self):
         result = update(Turn(previous=self.original, text="Budget 5000", speaker="Associate"), {})
@@ -27,15 +29,22 @@ class ContextTests(TestCase):
         self.assertEqual(result["needs"].rx, "Unknown")
 
     def test_staff_quote_and_delivery_promise(self):
-        result = update(Turn(previous=self.original, speaker="Associate",
-                             text="₹3,200 with 20% off. Delivery tomorrow."), {})
+        result = update(
+            Turn(
+                previous=self.original,
+                speaker="Associate",
+                text="₹3,200 with 20% off. Delivery tomorrow.",
+            ),
+            {},
+        )
         self.assertEqual(result["needs"], self.original)
         self.assertEqual(len(result["warnings"]), 3)
         self.assertIn("₹700", result["warnings"][0])
 
     def test_no_alert_at_limits(self):
-        result = update(Turn(previous=self.original, speaker="Associate",
-                             text="Rs 2500, 10% off."), {})
+        result = update(
+            Turn(previous=self.original, speaker="Associate", text="Rs 2500, 10% off."), {}
+        )
         self.assertEqual(result["warnings"], [])
 
     def test_customer_delivery_change(self):
@@ -46,6 +55,7 @@ class ContextTests(TestCase):
 
     def test_rejected_color_cannot_enter_shortlist(self):
         from server.services.guards import guard
+
         turn = Turn(text="Not black please", previous=self.original)
         n = update(turn, {})["needs"]
         self.assertEqual(n.excluded, {"color": ["Black"]})

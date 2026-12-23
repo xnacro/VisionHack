@@ -21,7 +21,9 @@ async def voice(request: Request, language: Literal["auto", "hi", "en"] = "auto"
     if len(data) < BYTES_PER_SECOND // 3 or len(data) % 4:
         raise HTTPException(422, "Record a longer message.")
     try:
-        text = await run_in_threadpool(speech.transcribe, data, None if language == "auto" else language)
+        text = await run_in_threadpool(
+            speech.transcribe, data, None if language == "auto" else language
+        )
     except (RuntimeError, ValueError, OSError) as exc:
         raise HTTPException(422, "Could not transcribe this turn. Try again or type it.") from exc
     if not text:

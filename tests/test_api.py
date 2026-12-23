@@ -1,4 +1,5 @@
 from unittest import TestCase
+
 from fastapi.testclient import TestClient
 
 from server.main import app
@@ -27,7 +28,10 @@ class ConsultationAPI(TestCase):
         self.assertEqual(self.client.post("/api/check", json=values).json()["eligible"], 0)
 
     def test_validation(self):
-        for path, body in [("extract", {"text": ""}), ("check", {"rx": "Override"}),
-                           ("check", {"budget": -10})]:
+        for path, body in [
+            ("extract", {"text": ""}),
+            ("check", {"rx": "Override"}),
+            ("check", {"budget": -10}),
+        ]:
             with self.subTest(body=body):
                 self.assertEqual(self.client.post("/api/" + path, json=body).status_code, 422)

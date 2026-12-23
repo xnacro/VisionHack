@@ -1,11 +1,31 @@
 import re
 
 UNITS = {
-    "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5,
-    "छह": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10, "बारह": 12,
-    "पंद्रह": 15, "पच्चीस": 25, "ढाई": 2.5, "डेढ़": 1.5,
-    "ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5,
-    "panch": 5, "dhai": 2.5, "dedh": 1.5,
+    "एक": 1,
+    "दो": 2,
+    "तीन": 3,
+    "चार": 4,
+    "पांच": 5,
+    "पाँच": 5,
+    "छह": 6,
+    "सात": 7,
+    "आठ": 8,
+    "नौ": 9,
+    "दस": 10,
+    "बारह": 12,
+    "पंद्रह": 15,
+    "पच्चीस": 25,
+    "ढाई": 2.5,
+    "डेढ़": 1.5,
+    "ek": 1,
+    "do": 2,
+    "teen": 3,
+    "char": 4,
+    "chaar": 4,
+    "paanch": 5,
+    "panch": 5,
+    "dhai": 2.5,
+    "dedh": 1.5,
 }
 WORD = "|".join(UNITS)
 PRICE = re.compile(
@@ -13,26 +33,30 @@ PRICE = re.compile(
     rf"(?:(?P<digits>\d{{1,7}})(?!\.\d)|"
     rf"(?P<unit>{WORD})\s+(?P<scale>हजार|हज़ार|hazaar|hazar|सौ|sau)"
     rf"(?:\s+(?P<extra>{WORD})\s+(?:सौ|sau))?)(?!\w)"
-    rf"(?:\s*(?:rupees|रुपये|रुपए|rs\.?))?", re.I
+    rf"(?:\s*(?:rupees|रुपये|रुपए|rs\.?))?",
+    re.IGNORECASE,
 )
 PREFIX = re.compile(
     r"(?:\b(?:budget|below|under|up to|upto|max|maximum)|बजट)"
-    r"\s*(?:(?:is|of|hai|है)\s*)?[:=]?\s*$", re.I
+    r"\s*(?:(?:is|of|hai|है)\s*)?[:=]?\s*$",
+    re.IGNORECASE,
 )
-SUFFIX = re.compile(r"^\s*(?:तक|tak\b|ka budget\b|का बजट|budget\b)", re.I)
+SUFFIX = re.compile(r"^\s*(?:तक|tak\b|ka budget\b|का बजट|budget\b)", re.IGNORECASE)
 
 
 def amount(match):
     if match["digits"]:
         return int(match["digits"])
     scale = 100 if match["scale"].lower() in ("सौ", "sau") else 1000
-    return int(UNITS[match["unit"].lower()] * scale + UNITS.get((match["extra"] or "").lower(), 0) * 100)
+    return int(
+        UNITS[match["unit"].lower()] * scale + UNITS.get((match["extra"] or "").lower(), 0) * 100
+    )
 
 
 def spending_limit(text):
     amounts, mentions = set(), []
     for match in PRICE.finditer(text):
-        left, right = text[:match.start()], text[match.end():]
+        left, right = text[: match.start()], text[match.end() :]
         explicit = PREFIX.search(left) or SUFFIX.match(right)
         if not explicit:
             if match.group() != match["digits"]:

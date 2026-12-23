@@ -2,7 +2,7 @@ from time import perf_counter
 
 from ..models.consultation import Turn
 from .language import interpret
-from .promises import delivery_limit, check_promises
+from .promises import check_promises, delivery_limit
 
 
 def update(turn: Turn, options):
@@ -38,6 +38,8 @@ def update(turn: Turn, options):
     else:
         analysis["warnings"] = check_promises(turn.text, previous)
     return {
-        **analysis, "needs": needs, "changes": changes,
+        **analysis,
+        "needs": needs,
+        "changes": changes,
         "elapsed_ms": round((perf_counter() - start) * 1000, 2),
     }

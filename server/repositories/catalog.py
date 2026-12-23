@@ -25,12 +25,25 @@ def examples():
         ("Medium", "Wide", "Narrow"),
     ):
         for style, price, qty, days in [
-            ("Aster", 1290, 4, 1), ("Cove", 1750, 2, 3), ("Rowan", 2190, 1, 2),
-            ("Reed", 990, 0, 1), ("Atlas", 3290, 3, 2)
+            ("Aster", 1290, 4, 1),
+            ("Cove", 1750, 2, 3),
+            ("Rowan", 2190, 1, 2),
+            ("Reed", 990, 0, 1),
+            ("Atlas", 3290, 3, 2),
         ]:
-            sku = f"CL-{len(frames)+101}"
-            frames.append(dict(id=sku, name=f"{style} {shape}", color=color, shape=shape,
-                               size=size, price=price, stock=qty, days=days))
+            sku = f"CL-{len(frames) + 101}"
+            frames.append(
+                dict(
+                    id=sku,
+                    name=f"{style} {shape}",
+                    color=color,
+                    shape=shape,
+                    size=size,
+                    price=price,
+                    stock=qty,
+                    days=days,
+                )
+            )
     return conversations, frames
 
 
@@ -44,6 +57,16 @@ def load():
         frames = []
         for pid, name, color, shape, size, price in rows:
             seed = crc32(str(pid).encode())
-            frames.append(dict(id=str(pid), name=name or str(pid), color=color, shape=shape,
-                               size=size, price=price, stock=seed % 4, days=1 + (seed // 4) % 5))
+            frames.append(
+                dict(
+                    id=str(pid),
+                    name=name or str(pid),
+                    color=color,
+                    shape=shape,
+                    size=size,
+                    price=price,
+                    stock=seed % 4,
+                    days=1 + (seed // 4) % 5,
+                )
+            )
     return transcripts, frames

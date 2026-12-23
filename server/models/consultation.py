@@ -1,5 +1,7 @@
-from pydantic import BaseModel, Field
 from typing import Literal
+
+from pydantic import BaseModel, Field
+
 
 class Needs(BaseModel):
     budget: int | None = Field(None, ge=1, le=1000000)
@@ -20,6 +22,7 @@ class Offer(BaseModel):
 class Input(BaseModel):
     use_model: bool = False
     text: str = Field(min_length=1, max_length=20000)
+
 
 class Turn(Input):
     previous: Needs = Field(default_factory=Needs)

@@ -1,6 +1,6 @@
 import json
 import os
-from urllib.request import ProxyHandler, build_opener, Request
+from urllib.request import ProxyHandler, Request, build_opener
 
 from pydantic import BaseModel, Field
 
@@ -41,11 +41,15 @@ def infer(text, options):
     )
     schema = Suggestions.model_json_schema()
     schema["properties"]["evidence"] = {
-        "type": "object", "properties": {k: {"type": "string"} for k in
-            ("color", "shape", "size", "budget")}, "additionalProperties": False
+        "type": "object",
+        "properties": {k: {"type": "string"} for k in ("color", "shape", "size", "budget")},
+        "additionalProperties": False,
     }
     payload = {
-        "model": MODEL, "think": False, "stream": False, "format": schema,
+        "model": MODEL,
+        "think": False,
+        "stream": False,
+        "format": schema,
         "options": {"num_ctx": 4096, "num_predict": 350, "temperature": 0},
         "messages": [{"role": "system", "content": prompt}, {"role": "user", "content": text}],
     }
@@ -59,7 +63,9 @@ def interpret(text, options, use_model=False):
     if not use_model:
         return result
     if len(text) > 4000 or not available():
-        result["warnings"].append("Local model unavailable or input over 4,000 characters. Using rules.")
+        result["warnings"].append(
+            "Local model unavailable or input over 4,000 characters. Using rules."
+        )
         return result
     try:
         proposed = infer(text, options)
@@ -73,7 +79,9 @@ def interpret(text, options, use_model=False):
         if not value or not quote or quote.casefold() not in text.casefold():
             continue
         if key == "budget" and result["needs"].budget is None:
-            result["warnings"].append("Check whether the quoted price is the customer’s spending limit.")
+            result["warnings"].append(
+                "Check whether the quoted price is the customer’s spending limit."
+            )
             continue
         if key != "budget" and value not in options[key]:
             continue

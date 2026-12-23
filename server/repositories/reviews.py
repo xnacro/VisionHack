@@ -15,13 +15,17 @@ def key_for(text):
 
 def save(text, needs):
     with closing(sqlite3.connect(REVIEWS)) as db, db:
-        db.execute("CREATE TABLE IF NOT EXISTS reviews (source TEXT PRIMARY KEY, expected TEXT NOT NULL)")
-        values = {field: getattr(needs,field) for field in FIELDS}
-        db.execute("INSERT OR REPLACE INTO reviews VALUES (?, ?)", (key_for(text), json.dumps(values)))
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS reviews (source TEXT PRIMARY KEY, expected TEXT NOT NULL)"
+        )
+        values = {field: getattr(needs, field) for field in FIELDS}
+        db.execute(
+            "INSERT OR REPLACE INTO reviews VALUES (?, ?)", (key_for(text), json.dumps(values))
+        )
 
 
 def read():
     if not REVIEWS.exists():
         return {}
     with closing(sqlite3.connect(REVIEWS)) as db:
-        return {key:json.loads(expected) for key, expected in db.execute("SELECT * FROM reviews")}
+        return {key: json.loads(expected) for key, expected in db.execute("SELECT * FROM reviews")}

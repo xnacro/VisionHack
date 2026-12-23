@@ -11,7 +11,10 @@ class InterpretationTests(TestCase):
     @patch.object(language, "infer")
     def test_suggestions_require_matching_source(self, infer, _):
         infer.return_value = language.Suggestions(
-            color="Brown", shape="Round", budget=9999, size="Large",
+            color="Brown",
+            shape="Round",
+            budget=9999,
+            size="Large",
             evidence={"color": "bhura", "budget": "imaginary", "size": "large"},
         )
         result = language.interpret("bhura frame large", OPTIONS, True)
@@ -32,8 +35,9 @@ class InterpretationTests(TestCase):
     @patch.object(language, "available", return_value=True)
     @patch.object(language, "infer")
     def test_model_cannot_convert_quote_to_limit(self, infer, _):
-        infer.return_value = language.Suggestions(color="", shape="", size="", budget=5000,
-                                                   evidence={"budget": "₹5000"})
+        infer.return_value = language.Suggestions(
+            color="", shape="", size="", budget=5000, evidence={"budget": "₹5000"}
+        )
         result = language.interpret("Price ₹5000", OPTIONS, True)
         self.assertIsNone(result["needs"].budget)
         self.assertTrue(result["warnings"])

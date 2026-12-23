@@ -2,6 +2,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+
 from server.main import app
 
 

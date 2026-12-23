@@ -12,12 +12,14 @@ def ready():
     if not LOCAL or not find_spec("faster_whisper"):
         return False
     from huggingface_hub import try_to_load_from_cache
+
     return isinstance(try_to_load_from_cache("Systran/faster-whisper-tiny", "model.bin"), str)
 
 
 @lru_cache
 def recognizer():
     from faster_whisper import WhisperModel
+
     return WhisperModel("tiny", device="cpu", compute_type="int8", local_files_only=True)
 
 
@@ -31,7 +33,11 @@ def transcribe(audio, language):
         return ""
     with lock:
         parts, _ = recognizer().transcribe(
-            samples, language=language, beam_size=3, vad_filter=True,
-            condition_on_previous_text=False, vad_parameters={"min_silence_duration_ms": 450},
+            samples,
+            language=language,
+            beam_size=3,
+            vad_filter=True,
+            condition_on_previous_text=False,
+            vad_parameters={"min_silence_duration_ms": 450},
         )
         return " ".join(p.text.strip() for p in parts).strip()

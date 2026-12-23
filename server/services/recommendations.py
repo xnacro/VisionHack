@@ -17,6 +17,12 @@ def decide(products, needs):
         action = "Ask which preference the customer can change"
     else:
         action = "Show the best available frame matches"
-    return {"action": action, "matches": allowed[:3], "eligible": len(allowed),
-            "checks": {reason: sum(reason in reasons for _, reasons in checked)
-                       for reason in sorted({r for _, reasons in checked for r in reasons})}}
+    return {
+        "action": action,
+        "matches": allowed[:3],
+        "eligible": len(allowed),
+        "checks": {
+            reason: sum(reason in reasons for _, reasons in checked)
+            for reason in sorted({r for _, reasons in checked for r in reasons})
+        },
+    }

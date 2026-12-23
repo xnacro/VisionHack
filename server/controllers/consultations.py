@@ -2,27 +2,34 @@ from time import perf_counter
 
 from fastapi import APIRouter, HTTPException
 
-from ..models.consultation import Input, Needs, Turn, Offer
-from ..services.recovery import compare
-from ..services.context import update
-from ..services.validation import score_reviews
+from ..models.consultation import Input, Needs, Offer, Turn
+from ..repositories.catalog import DEMO, PRACTICE, load
 from ..repositories.reviews import save
-from ..services.speech import ready
-from ..repositories.catalog import PRACTICE, DEMO, load
+from ..services.context import update
 from ..services.language import LOCAL, MODEL, available, interpret
 from ..services.recommendations import decide
+from ..services.recovery import compare
+from ..services.speech import ready
+from ..services.validation import score_reviews
 
 router = APIRouter(prefix="/api")
 transcripts, products = load()
 inventory = {p["id"]: p for p in products}
-options = {k: sorted({p[k] for p in products if p[k]}) for k in ("color","shape","size")}
+options = {k: sorted({p[k] for p in products if p[k]}) for k in ("color", "shape", "size")}
 
 
 @router.get("/library")
 def library():
-    return {"hosted": not LOCAL, "ids": list(transcripts), "count": len(products), "demo": DEMO,
-            "source": "Practice catalog" if PRACTICE else "Synthetic demo",
-            "options": options, "voice": ready(), "model": MODEL if available() else None}
+    return {
+        "hosted": not LOCAL,
+        "ids": list(transcripts),
+        "count": len(products),
+        "demo": DEMO,
+        "source": "Practice catalog" if PRACTICE else "Synthetic demo",
+        "options": options,
+        "voice": ready(),
+        "model": MODEL if available() else None,
+    }
 
 
 @router.get("/transcripts/{key}")
@@ -41,7 +48,7 @@ def parse(data: Input):
 def check(needs: Needs):
     start = perf_counter()
     result = decide(products, needs)
-    return {**result, "ms": round((perf_counter()-start)*1000, 2)}
+    return {**result, "ms": round((perf_counter() - start) * 1000, 2)}
 
 
 @router.post("/turn")

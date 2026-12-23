@@ -14,10 +14,16 @@ def compare(products, proposed, offer):
 
     alternatives = []
     for item in sorted(eligible, key=rank)[:3]:
-        alternatives.append({
-            "product": item,
-            "difference": proposed["price"] - item["price"] if proposed["price"] is not None else None,
-            "earlier": proposed["days"] - item["days"],
-            "same": [k for k in ("size", "shape", "color") if item[k] and item[k] == proposed[k]],
-        })
+        alternatives.append(
+            {
+                "product": item,
+                "difference": proposed["price"] - item["price"]
+                if proposed["price"] is not None
+                else None,
+                "earlier": proposed["days"] - item["days"],
+                "same": [
+                    k for k in ("size", "shape", "color") if item[k] and item[k] == proposed[k]
+                ],
+            }
+        )
     return {**result, "alternatives": alternatives, "eligible_alternatives": len(eligible)}
