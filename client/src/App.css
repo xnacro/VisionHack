@@ -97,3 +97,4 @@ dialog p{margin:10px 0 16px}
 .snapshot p{margin:10px 0}
 @media(max-width:800px){.metrics{grid-template-columns:1fr 1fr}.tabs{gap:2px}.tabs button{flex-direction:column;gap:4px;padding:7px 5px}}
 .demoNote{margin-bottom:12px;color:#5647ac}
+.action.attention{background:linear-gradient(120deg,#5c281e,#993f24);color:#fff2de}.attention .eyebrow{color:#ffdc9e}

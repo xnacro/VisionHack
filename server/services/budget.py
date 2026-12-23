@@ -1,4 +1,3 @@
-"""Identify proposed spending limits without treating every price as a budget."""
 import re
 
 UNITS = {
@@ -23,6 +22,13 @@ PREFIX = re.compile(
 SUFFIX = re.compile(r"^\s*(?:तक|tak\b|ka budget\b|का बजट|budget\b)", re.I)
 
 
+def amount(match):
+    if match["digits"]:
+        return int(match["digits"])
+    scale = 100 if match["scale"].lower() in ("सौ", "sau") else 1000
+    return int(UNITS[match["unit"].lower()] * scale + UNITS.get((match["extra"] or "").lower(), 0) * 100)
+
+
 def spending_limit(text):
     amounts, mentions = set(), []
     for match in PRICE.finditer(text):
@@ -32,12 +38,7 @@ def spending_limit(text):
             if match.group() != match["digits"]:
                 mentions.append(match.group())
             continue
-        if match["digits"]:
-            value = int(match["digits"])
-        else:
-            scale = 100 if match["scale"] in ("सौ", "sau") else 1000
-            value = int(UNITS[match["unit"]] * scale + UNITS.get(match["extra"], 0) * 100)
-        amounts.add(value)
+        amounts.add(amount(match))
     budget = next(iter(amounts)) if len(amounts) == 1 else None
     if budget is not None and not 1 <= budget <= 1000000:
         budget = None

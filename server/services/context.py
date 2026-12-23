@@ -2,6 +2,7 @@ from time import perf_counter
 
 from ..models.consultation import Turn
 from .language import interpret
+from .promises import delivery_limit, check_promises
 
 
 def update(turn: Turn, options):
@@ -13,7 +14,8 @@ def update(turn: Turn, options):
     needs = previous.model_copy()
     changes = []
     if customer:
-        for field in ("budget", "shape", "color", "size"):
+        proposed.max_days = delivery_limit(turn.text)
+        for field in ("budget", "shape", "color", "size", "max_days"):
             value = getattr(proposed, field)
             conflict = any(
                 field in message or (field == "budget" and "amounts" in message)
@@ -28,7 +30,7 @@ def update(turn: Turn, options):
                 changes.append({"field": field, "before": before, "after": value})
                 setattr(needs, field, value)
     else:
-        analysis["warnings"] = ["Associate statement recorded. Customer preferences unchanged."]
+        analysis["warnings"] = check_promises(turn.text, previous)
     return {
         **analysis, "needs": needs, "changes": changes,
         "elapsed_ms": round((perf_counter() - start) * 1000, 2),

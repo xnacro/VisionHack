@@ -72,6 +72,9 @@ def interpret(text, options, use_model=False):
         quote = proposed.evidence.get(key, "").strip()
         if not value or not quote or quote.casefold() not in text.casefold():
             continue
+        if key == "budget" and result["needs"].budget is None:
+            result["warnings"].append("Check whether the quoted price is the customer’s spending limit.")
+            continue
         if key != "budget" and value not in options[key]:
             continue
         current = getattr(result["needs"], key)

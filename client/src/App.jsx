@@ -18,13 +18,15 @@ const instructions = {
 
 function Action({session}) {
   const {result,confirmed,needs,log}=session
-  const words = !log.length && !confirmed ? 'Start with the customer’s request' : !confirmed ?
+  const last = log.at(-1)
+  const alert = last?.speaker==='Associate' && !confirmed && last.warnings.length > 0
+  const words = alert ? 'Check the offer before proceeding' : !log.length && !confirmed ? 'Start with the customer’s request' : !confirmed ?
     'Review the customer’s preferences' : result.action
-  const note = !confirmed ? (log.length ? 'Make any corrections below, then check the catalog.' :
+  const note = alert ? last.warnings[0] : !confirmed ? (log.length ? 'Make any corrections below, then check the catalog.' :
     'Type a request or load a sample conversation.') : instructions[needs.rx] ||
     (result.eligible ? result.eligible+' eligible frames, sorted by price.' :
       !needs.budget || !needs.size ? 'Confirm the missing detail with the customer.' : 'No exact match. Keep the confirmed limits until the customer agrees to a change.')
-  return <div className="action">
+  return <div className={alert?"action attention":"action"} aria-live="polite">
     <svg viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true">
       {Array.from({length:28},(_,i)=><path key={i} d={'M0 '+(i*4+95)+' C160 '+(180-i*8)+' 235 '+(i*10-150)+' 410 '+(i*3+35)} />)}
     </svg>
@@ -115,27 +117,31 @@ export default function App() {
     setSession(blank);setText('');setSpeaker('Customer');setError('');setPage('Consultation')
   }
   function send(message,source) {
-    if (!message.trim() || busy || recording) return
+    if ((!message.trim() && !source) || busy || recording) return
     run(async()=>{
+      if(source && source!=='sample') message=(await api('transcripts/'+source)).text
       const prior=source ? blank : session
       const role=source?'Transcript':speaker
       const response=await api('turn',{text:message,speaker:role,previous:prior.needs,use_model:model})
-      const next={...prior,needs:response.needs,confirmed:false,result:null,source:source||prior.source,
+      const keepCheck=role==='Associate' && !response.warnings.length
+      const next={...prior,needs:response.needs,confirmed:keepCheck && prior.confirmed,result:keepCheck?prior.result:null,source:source||prior.source,
         log:[...prior.log,{...response,text:message,speaker:role}]}
       setSession(next)
-      capture(next,'Turn',role+' · '+response.engine)
+      capture(next,'Turn',role+' · '+(response.warnings.length ? response.warnings.length+' alerts' : response.engine))
       setText('')
     })
   }
   function choose(id) {
     if(!id) return reset()
     if(id==='sample') return send(lib.demo,id)
-    api('transcripts/'+id).then(data=>send(data.text,id)).catch(e=>setError(e.message))
+    send('',id)
   }
   function edit(k,v) {
     setSession({...session,needs:{...session.needs,[k]:v},confirmed:false,result:null})
   }
   function confirm() {
+    const invalid = document.querySelector('.fields input:invalid')
+    if (invalid) {invalid.reportValidity();return}
     run(async()=>{
       const result=await api('check',session.needs)
       const reviewed={...session,result,confirmed:true}
@@ -172,7 +178,7 @@ export default function App() {
             </div>
             <Thread log={session.log}/>
             <div className="composer">
-              <textarea aria-label="Message" placeholder="Add the next message…" value={text} maxLength={20000} onChange={e=>setText(e.target.value)}
+              <textarea aria-label="Message" placeholder={speaker==='Customer'?'Add the next customer request…':'Enter the price, discount or delivery promise…'} value={text} maxLength={20000} onChange={e=>setText(e.target.value)}
                 onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(text)}}}/>
               <div className="spread">
                 <select aria-label="Speaker" value={speaker} onChange={e=>setSpeaker(e.target.value)}><option>Customer</option><option>Associate</option></select>

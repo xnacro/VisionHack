@@ -28,3 +28,12 @@ class InterpretationTests(TestCase):
         self.assertEqual(result["needs"].color, "Black")
         self.assertEqual(result["engine"], "Rules")
         self.assertTrue(result["warnings"])
+
+    @patch.object(language, "available", return_value=True)
+    @patch.object(language, "infer")
+    def test_model_cannot_convert_quote_to_limit(self, infer, _):
+        infer.return_value = language.Suggestions(color="", shape="", size="", budget=5000,
+                                                   evidence={"budget": "₹5000"})
+        result = language.interpret("Price ₹5000", OPTIONS, True)
+        self.assertIsNone(result["needs"].budget)
+        self.assertTrue(result["warnings"])

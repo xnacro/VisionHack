@@ -32,6 +32,7 @@ export function Replay({events,restore,clear}) {
           <input aria-label="Replay step" type="range" min="0" max={events.length-1} value={index} onChange={e=>setIndex(Number(e.target.value))}/>
           <h3>{event.title}</h3>
           {event.type==='Turn' && <><div className="bubble">{event.snapshot.log.at(-1).text}</div>
+            {event.snapshot.log.at(-1).warnings.map(w=><div className="warning" key={w}>{w}</div>)}
             {event.snapshot.log.at(-1).changes.map(c=><p key={c.field}>{labels[c.field]} · {display(c.field,c.before)} → {display(c.field,c.after)}</p>)}</>}
           {event.offer && <div className="warning">Requested discount {event.discount}%
             {event.offer.reasons.map(r=><div key={r}>{r}</div>)}</div>}
@@ -67,6 +68,10 @@ async function evaluate(frames) {
       return t.needs.color
     }]
   ]
+  checks.push(['Over-budget associate quote','Warned',async()=>{
+    const t=await api('turn',{speaker:'Associate',text:'This costs ₹3,200',previous:{...base,budget:2500}})
+    return t.warnings.some(w=>w.includes('₹700'))?'Warned':'Missed'
+  }])
   const rows=[]
   for(const [name,expected,run] of checks) {
     const start=performance.now()
@@ -87,7 +92,7 @@ export function Evaluation({frames}) {
   }
   return <>
     <div className="spread heading"><div><h1>Evaluation</h1>
-      <small>Eight synthetic scenarios exercise the running API. Time includes network latency.</small></div>
+      <small>Nine synthetic scenarios exercise the running API. Time includes network latency.</small></div>
       <button className="primary" disabled={pending} onClick={run}><Play size={16}/>{pending?'Running…':'Run checks'}</button></div>
     <section className="panel">
       <h2><ShieldCheck/>{rows.length ? rows.filter(r=>r.pass).length+' / '+rows.length+' passed':'Store policy checks'}</h2>
