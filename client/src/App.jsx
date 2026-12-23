@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {ArrowRight, Check, ChevronRight, MessageCircle, Send, ShieldCheck, SlidersHorizontal, Sparkles, UserRound} from 'lucide-react'
 import {api, empty, display} from './api'
+import {Rescue} from './Rescue'
 import {Navigation, Desk} from './Desk'
 import '@fontsource-variable/outfit'
 import {Replay, Evaluation} from './History'
@@ -16,17 +17,17 @@ const instructions = {
   Missing:'Confirm the prescription before recommending a frame.'
 }
 
-function Action({session}) {
+function Action({session,comparison}) {
   const {result,confirmed,needs,log}=session
   const last = log.at(-1)
   const alert = last?.speaker==='Associate' && !confirmed && last.warnings.length > 0
-  const words = alert ? 'Check the offer before proceeding' : !log.length && !confirmed ? 'Start with the customer’s request' : !confirmed ?
+  const words = comparison ? 'This offer does not meet the customer’s requirements' : alert ? 'Check the offer before proceeding' : !log.length && !confirmed ? 'Start with the customer’s request' : !confirmed ?
     'Review the customer’s preferences' : result.action
-  const note = alert ? last.warnings[0] : !confirmed ? (log.length ? 'Make any corrections below, then check the catalog.' :
+  const note = comparison ? (comparison.sample ? 'Sample case · Medium black rectangle, ₹2,500 maximum, delivery tomorrow. Prescription already verified.' : 'Review the checks below before presenting another frame.') : alert ? last.warnings[0] : !confirmed ? (log.length ? 'Make any corrections below, then check the catalog.' :
     'Type a request or load a sample conversation.') : instructions[needs.rx] ||
     (result.eligible ? result.eligible+' eligible frames, sorted by price.' :
       !needs.budget || !needs.size ? 'Confirm the missing detail with the customer.' : 'No exact match. Keep the confirmed limits until the customer agrees to a change.')
-  return <div className={alert?"action attention":"action"} aria-live="polite">
+  return <div className={alert||comparison?"action attention":"action"} aria-live="polite">
     <div className="eyebrow"><Sparkles size={18}/>Next best action</div>
     <div className="advice"><h2>{words}</h2><div>{note}</div></div>
   </div>
@@ -92,6 +93,12 @@ export default function App() {
   const [recording,setRecording]=useState(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
+  const [comparison,setComparison]=useState(null)
+  const [chosen,setChosen]=useState(null)
+  function forgetOffer() {
+    setComparison(null)
+    setChosen(null)
+  }
   const [selected,setSelected]=useState(null)
   useEffect(()=>{
     let active=true
@@ -111,6 +118,7 @@ export default function App() {
     try {await task()} catch(err){setError(err.message)} finally{setBusy(false)}
   }
   function reset() {
+    forgetOffer()
     setSession(blank);setText('');setSpeaker('Customer');setError('');setPage('Consultation')
   }
   function send(message,source) {
@@ -123,6 +131,7 @@ export default function App() {
       const keepCheck=role==='Associate' && !response.warnings.length
       const next={...prior,needs:response.needs,confirmed:keepCheck && prior.confirmed,result:keepCheck?prior.result:null,source:source||prior.source,
         log:[...prior.log,{...response,text:message,speaker:role}]}
+      forgetOffer()
       setSession(next)
       capture(next,'Turn',role+' · '+(response.warnings.length ? response.warnings.length+' alerts' : response.engine))
       setText('')
@@ -134,6 +143,7 @@ export default function App() {
     send('',id)
   }
   function edit(k,v) {
+    forgetOffer()
     setSession({...session,needs:{...session.needs,[k]:v},confirmed:false,result:null})
   }
   function confirm() {
@@ -142,8 +152,42 @@ export default function App() {
     run(async()=>{
       const result=await api('check',session.needs)
       const reviewed={...session,result,confirmed:true}
+      forgetOffer()
       setSession(reviewed)
       capture(reviewed,'Catalog check',result.action)
+    })
+  }
+  function example() {
+    run(async()=>{
+      const request=lib.demo+' Delivery tomorrow.'
+      const first=await api('turn',{text:request,speaker:'Customer'})
+      const needs={...first.needs,rx:'Verified'}
+      const risky=lib.frames.filter(p=>p.size===needs.size && p.color===needs.color &&
+        p.shape===needs.shape && p.price>needs.budget && p.days>needs.max_days)
+        .sort((a,b)=>a.stock-b.stock || a.price-b.price)[0]
+      if (!risky) throw new Error('No suitable example in the current catalog.')
+      const quote='This frame costs ₹'+risky.price+'. Delivery tomorrow.'
+      const [second,offer]=await Promise.all([
+        api('turn',{previous:needs,speaker:'Associate',text:quote}),
+        api('offer',{product_id:risky.id,needs})
+      ])
+      const initial={...blank,needs,source:'sample',log:[{...first,speaker:'Customer',text:request}]}
+      const snapshot={...initial,log:[...initial.log,{...second,speaker:'Associate',text:quote}]}
+      capture(initial,'Turn','Sample · prescription verified')
+      capture(snapshot,'Turn','Associate · price and delivery')
+      capture(snapshot,'Offer',risky.name+' · '+offer.status,{offer,discount:0})
+      reset()
+      setSession(snapshot)
+      setComparison({...offer,sample:true})
+    })
+  }
+  function replace(frame) {
+    run(async()=>{
+      const checked=await api('offer',{product_id:frame.id,needs:session.needs})
+      capture(session,'Offer',frame.name+' · '+checked.status,{offer:checked,discount:0})
+      if(checked.status!=='Eligible') {setComparison(checked);return}
+      setChosen(frame)
+      setComparison(null)
     })
   }
   if(!lib)return <main><section className="panel">
@@ -158,8 +202,12 @@ export default function App() {
       {page==='Evaluate' && <Evaluation frames={lib.frames}/>}
       {page==='Catalog' && <Catalog frames={lib.frames} select={setSelected}/>}
       {page==='Consultation' && <>
-        <Desk session={session} lib={lib} locked={busy||recording} viewCatalog={()=>setPage('Catalog')}/>
-        <Action session={session}/>
+        <Desk session={session} lib={lib} locked={busy||recording} example={example} viewCatalog={()=>setPage('Catalog')}/>
+        {chosen?<div role="status" className="action"><div className="eyebrow">Offer checked</div>
+          <div className="advice"><h2>{chosen.name} · ₹{chosen.price}</h2>Ready to show the customer. No order placed.</div></div>:
+          <Action session={session} comparison={comparison}/>}
+        {comparison && <Rescue key={comparison.product.id} decision={comparison} locked={busy||recording} replace={replace}
+          select={setSelected} close={()=>setComparison(null)}/>}
         <fieldset className="grid" disabled={busy}>
           <section className="panel talk">
             <div className="spread"><h2><MessageCircle/>Conversation</h2>
@@ -192,7 +240,7 @@ export default function App() {
         </>}
       </>}
       <footer>Simulated stock and delivery · Frame prices only{lib.hosted && ' · Public demo, use fictional details only'}</footer>
-      {selected && <Offer item={selected} needs={session.needs} close={()=>setSelected(null)} record={(offer,discount)=>capture(session,'Offer',offer.product.name+' · '+offer.status,{offer,discount})}/>}
+      {selected && <Offer compare={answer=>{setSelected(null);setPage('Consultation');setChosen(null);setComparison(answer);window.scrollTo(0,0)}} item={selected} needs={session.needs} close={()=>setSelected(null)} record={(offer,discount)=>capture(session,'Offer',offer.product.name+' · '+offer.status,{offer,discount})}/>}
     </main>
   </>
 }

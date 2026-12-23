@@ -19,7 +19,7 @@ export function Navigation({page, setPage, locked, source, reset}) {
   </nav></header>
 }
 
-export function Desk({session,lib,viewCatalog,locked}) {
+export function Desk({session,lib,viewCatalog,locked,example}) {
   const budget=session.needs.budget
   return <div className="desk">
     <button className="photo" disabled={locked} onClick={viewCatalog}>
@@ -28,7 +28,7 @@ export function Desk({session,lib,viewCatalog,locked}) {
     </button>
     <div className="title">
       <h1>Store <mark>Copilot</mark><Sparkles aria-hidden="true"/></h1>
-      <p>Frame suggestions and live guidance for every conversation.</p>
+      <button className="trial" disabled={locked} onClick={example}>Try a live case <ArrowUpRight size={15}/></button>
     </div>
     <button className="memo" disabled={locked} onClick={()=>document.getElementById('frame-limit')?.focus()}>
       <span>Frame budget</span>

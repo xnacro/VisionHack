@@ -3,7 +3,7 @@ from time import perf_counter
 from fastapi import APIRouter, HTTPException
 
 from ..models.consultation import Input, Needs, Turn, Offer
-from ..services.guards import review
+from ..services.recovery import compare
 from ..services.context import update
 from ..services.speech import ready
 from ..repositories.catalog import PRACTICE, DEMO, load
@@ -57,4 +57,6 @@ def offer(data: Offer):
     product = inventory.get(data.product_id)
     if not product:
         raise HTTPException(404, "Unknown frame")
-    return review(product, data)
+    start = perf_counter()
+    decision = compare(products, product, data)
+    return {**decision, "ms": round((perf_counter() - start) * 1000, 2)}

@@ -2,7 +2,7 @@ import {useState} from 'react'
 import {ArrowRight, Search, ShieldCheck, X} from 'lucide-react'
 import {api, price} from './api'
 
-function Glasses({frame}) {
+export function Glasses({frame}) {
   const ink = ({Brown:'#754333', Transparent:'#969eb4', Blue:'#314b8a', Gold:'#b08b4b',
     Silver:'#73778a', Red:'#a13240'})[frame.color] || '#202237'
   const radius = {Round:34, Rectangle:10, Square:14, Aviator:25}[frame.shape] || 17
@@ -48,7 +48,7 @@ export function Catalog({frames,select}) {
   </>
 }
 
-export function Offer({item,needs,close,record}) {
+export function Offer({item,needs,close,record,compare}) {
   const [discount,setDiscount]=useState(0)
   const [answer,setAnswer]=useState(null)
   const [checking,setChecking]=useState(false)
@@ -74,5 +74,6 @@ export function Offer({item,needs,close,record}) {
     </form>
     {answer && <div role="status" className={answer.status==='Eligible'?'good':'warning'}><strong>{answer.status}</strong>
       {answer.reasons.map(r=><div key={r}>{r}</div>)}</div>}
+    {answer?.status==='Blocked' && <button className="primary full" onClick={()=>compare(answer)}>Compare alternatives</button>}
   </dialog>
 }

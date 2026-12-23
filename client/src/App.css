@@ -109,7 +109,7 @@ main{padding:10px 0 40px}
 .title h1{position:relative;font:850 clamp(44px,5.2vw,72px)/1.16 "Outfit Variable",sans-serif;letter-spacing:-.055em;color:#000042;margin:0 0 12px}
 mark{position:relative;display:inline-block;color:inherit;background:transparent;padding:0 .14em;isolation:isolate}
 mark:before{content:"";position:absolute;inset:8% 0 3%;border-radius:12px;background:#91d2ff;transform:rotate(-2deg);z-index:-1}
-.title svg{width:28px;height:28px;position:absolute;top:-7px;color:#1462d6;transform:rotate(8deg)}
+.title h1 svg{width:28px;height:28px;position:absolute;top:-7px;color:#1462d6;transform:rotate(8deg)}
 .title p{font-size:15px;font-weight:650;color:#414568}
 .photo,.memo{position:absolute;display:flex;flex-direction:column;gap:6px;border-radius:17px;box-shadow:0 13px 25px #0a256916;padding:9px;background:#fff;transition:transform .18s}
 .photo{left:4%;width:165px;transform:rotate(-7deg);top:5px}
@@ -142,4 +142,19 @@ h2{font-size:20px;letter-spacing:-.45px}
 .full svg:last-child{margin-left:5px}
 footer{text-align:center;color:#525579;font-size:12px;margin:18px 0}
 @media(max-width:950px){nav{display:flex;flex-wrap:wrap;justify-content:space-between;height:auto;padding-top:16px}.tabs{order:3;width:100%;justify-content:center}.desk{min-height:140px}.memo,.photo{width:130px;right:0}.photo{left:0;right:auto}.memo{top:8px}.memo:before{left:32px}.title p{font-size:13px}}
-@media(max-width:780px){.memo,.photo{display:none}.desk{min-height:110px}.title p{font-size:12px}.title svg{width:20px}.action{flex-direction:column;align-items:start;gap:5px;padding:17px}.advice{border:none;padding:0}.eyebrow{font-size:10px}.panel{padding:17px}.new{font-size:11px;padding:9px 11px}.brand img{width:33px;height:33px}.brand{font-size:20px}.brand small{font-size:10px}.tabs button{font-size:12px;min-width:0;flex:1;padding:10px 3px}.tabs{gap:0}.folder{width:30px;height:18px}h2{font-size:17px}.title h1{font-size:clamp(32px,10vw,46px)}.fields input,.fields select{font-size:13px}}
+@media(max-width:780px){.memo,.photo{display:none}.desk{min-height:110px}.title p{font-size:12px}.title h1 svg{width:20px}.action{flex-direction:column;align-items:start;gap:5px;padding:17px}.advice{border:none;padding:0}.eyebrow{font-size:10px}.panel{padding:17px}.new{font-size:11px;padding:9px 11px}.brand img{width:33px;height:33px}.brand{font-size:20px}.brand small{font-size:10px}.tabs button{font-size:12px;min-width:0;flex:1;padding:10px 3px}.tabs{gap:0}.folder{width:30px;height:18px}h2{font-size:17px}.title h1{font-size:clamp(32px,10vw,46px)}.fields input,.fields select{font-size:13px}}
+.trial{border-radius:100px;background:#e5f2ff;border-color:#c6dfff;color:#033a97;padding:7px 16px}
+.rescue{margin-top:16px}
+.reason,.promise,.facts,.duo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
+.reason span{background:#fff0e9;color:#9d3c0c;padding:5px 10px;font-size:12px;font-weight:700;border-radius:10px}
+.duo{align-items:stretch;flex-wrap:nowrap;margin-bottom:20px;gap:16px}
+.compareProduct{flex:1;background:#f4f6fa;border:1px solid #e0e3ef;padding:16px;border-radius:14px;min-width:0;overflow-wrap:anywhere}
+.compareProduct .line{font-size:12px;color:#63678b;font-weight:700}
+.compareProduct.preferred{background:#edfbf7;border-color:#b3e3d6}
+.preferred .line{color:#086556}
+.facts{justify-content:space-between;margin-bottom:0}
+.compareProduct .glasses{max-width:165px;float:right;width:40%}
+.speechline{padding:12px 16px;border-left:3px solid #559cfa;background:#f2f7ff;margin-bottom:12px}
+@media(max-width:760px){.duo{flex-direction:column;align-items:stretch}.duo>svg{transform:rotate(90deg);align-self:center}.promise .line{flex-wrap:wrap}.rescue .spread{flex-wrap:wrap}}
+
+.duo>svg{align-self:center}
