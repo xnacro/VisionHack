@@ -3,18 +3,30 @@ from time import perf_counter
 from fastapi import APIRouter, Depends, HTTPException
 
 from ..models.consultation import APPROVED_ACTIONS, Input, Needs, Offer, ReviewLabel, Split, Turn
+from pydantic import BaseModel, Field
 from ..repositories import audit
 from ..repositories.catalog import DEMO, PRACTICE, load
 from ..repositories.reviews import save
 from ..repositories.stock import build_stock_provider
 from ..services.auth import Actor, optional_or_required_actor
 from ..services.context import update
-from ..services.guards import POLICY_VERSION
+from ..services.guards import POLICY_VERSION, guard
 from ..services.language import LOCAL, MODEL, available, interpret
+from ..services.promises import eta_date_label
 from ..services.recommendations import decide
 from ..services.recovery import compare
 from ..services.speech import ready
 from ..services.validation import score_reviews
+
+
+class SimulationRequest(BaseModel):
+    needs: Needs
+    budget_override: int | None = Field(None, ge=1, le=1000000)
+    max_days_override: int | None = Field(None, ge=1, le=30)
+    rx_override: str | None = None
+    in_stock_only: bool = True
+    product_id: str | None = None
+    discount: int = Field(0, ge=0, le=100)
 
 router = APIRouter(prefix="/api")
 transcripts, products = load()
@@ -104,3 +116,49 @@ def review_transcript(
     save(transcripts[key], expected, split=expected.split, reviewer=expected.reviewer or actor.user_id)
     audit.log_event("review_save", str(key), actor.user_id, actor.role, "ok")
     return score_reviews(transcripts, options, products=products)
+
+
+@router.post("/simulate")
+def simulate(body: SimulationRequest):
+    before = decide(products, body.needs)
+    updated_needs = body.needs.model_copy(deep=True)
+    if body.budget_override is not None:
+        updated_needs.budget = body.budget_override
+    if body.max_days_override is not None:
+        updated_needs.max_days = body.max_days_override
+    if body.rx_override in ("Unknown", "Verified", "Missing", "Not required"):
+        updated_needs.rx = body.rx_override
+    sim_products = products if body.in_stock_only else [{**p, "stock": max(1, p["stock"] or 1)} for p in products]
+    after = decide(sim_products, updated_needs)
+    offer_delta = None
+    if body.product_id and body.product_id in inventory:
+        product = inventory[body.product_id]
+        alt_product = product if body.in_stock_only else {**product, "stock": max(1, product["stock"] or 1)}
+        offer_before = guard(product, body.needs)
+        offer_after = guard(alt_product, updated_needs)
+        offer_delta = {
+            "product_id": body.product_id,
+            "name": product["name"],
+            "eta_label": eta_date_label(product["days"]) if product.get("days") else None,
+            "before_reasons": offer_before,
+            "after_reasons": offer_after,
+            "before_status": "Blocked" if offer_before else ("Manager review" if body.discount > 10 else "Eligible"),
+            "after_status": "Blocked" if offer_after else ("Manager review" if body.discount > 10 else "Eligible"),
+        }
+    return {"before": before, "after": after, "updated_needs": updated_needs, "offer_delta": offer_delta}
+
+
+@router.get("/evaluate/coverage")
+def evaluate_coverage(include_benchmark: bool = False):
+    from scripts.benchmark import benchmark
+    from scripts.evaluate import coverage, scenarios
+
+    report = {
+        "source": "Practice catalog" if PRACTICE else "Synthetic demo",
+        "policy_version": POLICY_VERSION,
+        "unlabelled_coverage": coverage(transcripts.values()),
+        "synthetic_checks": scenarios(),
+    }
+    if include_benchmark:
+        report["benchmark_rules"] = benchmark(use_model=False)
+    return report

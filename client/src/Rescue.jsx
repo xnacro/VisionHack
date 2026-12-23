@@ -54,6 +54,11 @@ export function Rescue({ decision, close, select, replace, locked }) {
           </div>
         )}
       </div>
+      {decision.proposed_eta_label && (
+        <small>
+          Proposed frame earliest delivery estimate: <b>{decision.proposed_eta_label}</b>
+        </small>
+      )}
       {best && (
         <>
           <div className="spread promise">
@@ -85,8 +90,13 @@ export function Rescue({ decision, close, select, replace, locked }) {
           </div>
           <div className="speechline">
             “I can offer this {best.product.color?.toLowerCase()} frame at {price(best.product.price)}.
-            Our estimate is {best.product.days === 1 ? 'tomorrow' : best.product.days + ' days'}. Would
-            you like to try it?”
+            Our estimate is{' '}
+            {best.eta_label
+              ? best.eta_label
+              : best.product.days === 1
+                ? 'tomorrow'
+                : best.product.days + ' days'}
+            . Would you like to try it?”
           </div>
         </>
       )}

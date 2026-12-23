@@ -3,8 +3,10 @@ import {
   ArrowRight,
   Check,
   ChevronRight,
+  Columns2,
   MessageCircle,
   Send,
+  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -15,6 +17,7 @@ import { DecisionMap } from './DecisionMap'
 import { ReviewQueue } from './ReviewQueue'
 import { Governance } from './Governance'
 import { Rescue } from './Rescue'
+import { CompareDialog } from './CompareDialog'
 import { Navigation, Desk } from './Desk'
 import '@fontsource-variable/outfit'
 import { Replay, Evaluation } from './History'
@@ -24,7 +27,8 @@ import '@fontsource-variable/manrope'
 import './App.css'
 
 const rx = ['Unknown', 'Verified', 'Missing', 'Not required']
-const blank = { needs: empty, log: [], source: '', confirmed: false, result: null }
+const emptyCtx = { purpose: '', screen_hours: null, product_type: '' }
+const blank = { needs: empty, log: [], source: '', confirmed: false, result: null, context: emptyCtx }
 const instructions = {
   Unknown: 'Ask if the customer has a current prescription or needs an eye test.',
   Missing: 'Confirm the prescription before recommending a frame.',
@@ -40,19 +44,32 @@ function guidance(session, comparison) {
       detail: comparison.sample
         ? 'Sample case · Medium black rectangle, ₹2,500 maximum, delivery tomorrow. Prescription already verified.'
         : 'Review the checks below before presenting another frame.',
+      script:
+        comparison.alternatives?.[0]?.eta_label
+          ? '“This frame cannot meet your limits. I can show a verified match arriving by ' +
+            comparison.alternatives[0].eta_label +
+            '.”'
+          : '',
     }
   if (!confirmed) {
     if (last?.speaker === 'Associate' && last.warnings.length) {
-      return { alert: true, title: 'Check the offer before proceeding', detail: last.warnings[0] }
+      return {
+        alert: true,
+        title: last.mistakes?.[0]?.title || 'Check the offer before proceeding',
+        detail: last.warnings[0],
+        script: last.mistakes?.[0]?.script || '',
+      }
     }
     return log.length
       ? {
           title: 'Review the customer’s preferences',
-          detail: 'Make any corrections below, then check the catalog.',
+          detail: 'Confirm or adjust the context panel, then check the catalog.',
+          script: last?.suggested_question || '',
         }
       : {
           title: 'Start with the customer’s request',
-          detail: 'Type a request or load a sample conversation.',
+          detail: 'Type a message, enable consented voice, or click Try a live case.',
+          script: '“What kind of frame, purpose, and budget do you have in mind today?”',
         }
   }
   const detail =
@@ -62,11 +79,15 @@ function guidance(session, comparison) {
       : !needs.budget || !needs.size
         ? 'Confirm the missing detail with the customer.'
         : 'No exact match. Keep the confirmed limits until the customer agrees to a change.')
-  return { title: result.action, detail }
+  return {
+    title: result.action,
+    detail,
+    script: last?.suggested_question || '',
+  }
 }
 
 function Action({ session, comparison }) {
-  const { alert, title, detail } = guidance(session, comparison)
+  const { alert, title, detail, script } = guidance(session, comparison)
   return (
     <div className={alert ? 'action attention' : 'action'} aria-live="polite">
       <div className="eyebrow">
@@ -76,19 +97,33 @@ function Action({ session, comparison }) {
       <div className="advice">
         <h2>{title}</h2>
         <div>{detail}</div>
+        {script && <div className="suggestedScript">Suggested: {script}</div>}
       </div>
     </div>
   )
 }
 
 function Review({ session, lib, edit, confirm, busy }) {
-  const { needs, result } = session
+  const { needs, result, context } = session
+  const cues = [
+    context?.purpose && 'Purpose: ' + context.purpose,
+    context?.screen_hours && 'Screen: ' + context.screen_hours + ' hrs/day',
+    context?.product_type,
+  ].filter(Boolean)
+  const lastEta = session.log.at(-1)?.delivery_eta_label
   return (
-    <fieldset disabled={busy} className="panel review">
+    <fieldset disabled={busy} className="panel review contextCard">
       <h2>
         <SlidersHorizontal />
-        Customer preferences
+        Customer context
       </h2>
+      {cues.length > 0 && (
+        <div className="chips">
+          {cues.map((c) => (
+            <span key={c}>{c}</span>
+          ))}
+        </div>
+      )}
       {Object.entries(needs.excluded || {}).map(([field, values]) => (
         <div className="warning spread" key={field}>
           Exclude {field} · {values.join(', ')}
@@ -142,6 +177,9 @@ function Review({ session, lib, edit, confirm, busy }) {
           />
         </label>
       </div>
+      {lastEta && needs.max_days && (
+        <small>Target deadline: {lastEta} ({needs.max_days} {needs.max_days === 1 ? 'day' : 'days'})</small>
+      )}
       <button className="primary full" disabled={busy} onClick={confirm}>
         <ShieldCheck size={18} />
         Confirm and check <ArrowRight size={17} />
@@ -207,6 +245,14 @@ function Thread({ log }) {
   )
 }
 
+function mergeContext(prev, next) {
+  return {
+    purpose: next?.purpose || prev?.purpose || '',
+    screen_hours: next?.screen_hours ?? prev?.screen_hours ?? null,
+    product_type: next?.product_type || prev?.product_type || '',
+  }
+}
+
 export default function App() {
   const [lib, setLib] = useState(null)
   const [events, setEvents] = useState([])
@@ -243,7 +289,7 @@ export default function App() {
   )
   function restore(snapshot) {
     reset()
-    setSession(snapshot)
+    setSession({ ...blank, ...snapshot, context: snapshot.context || emptyCtx })
   }
   const [page, setPage] = useState('Consultation')
   const [session, setSession] = useState(blank)
@@ -257,6 +303,7 @@ export default function App() {
   const [comparison, setComparison] = useState(null)
   const [chosen, setChosen] = useState(null)
   const [prefillOffer, setPrefillOffer] = useState(null)
+  const [comparingFrames, setComparingFrames] = useState(null)
   function forgetOffer() {
     setComparison(null)
     setChosen(null)
@@ -273,6 +320,7 @@ export default function App() {
             ...blank,
             source: 'sample',
             needs: first.needs,
+            context: first.context || emptyCtx,
             log: [{ ...first, text: data.demo, speaker: 'Customer' }],
           }
           setSession(initial)
@@ -317,6 +365,7 @@ export default function App() {
     const next = {
       ...prior,
       needs: response.needs,
+      context: role === 'Associate' ? prior.context : mergeContext(prior.context, response.context),
       confirmed: keepCheck && prior.confirmed,
       result: keepCheck ? prior.result : null,
       source: source || prior.source,
@@ -386,6 +435,7 @@ export default function App() {
       const initial = {
         ...blank,
         needs,
+        context: first.context || emptyCtx,
         source: 'sample',
         log: [{ ...first, speaker: 'Customer', text: request }],
       }
@@ -429,6 +479,10 @@ export default function App() {
         </section>
       </main>
     )
+
+  const lastTurn = session.log.at(-1)
+  const activeMistakes = lastTurn?.speaker === 'Associate' ? lastTurn.mistakes || [] : []
+
   return (
     <>
       <Navigation
@@ -438,7 +492,7 @@ export default function App() {
         source={lib.source}
         reset={reset}
       />
-      <main>
+      <main className={page === 'Consultation' ? 'wideMain' : ''}>
         {error && (
           <div role="alert" className="warning">
             {error}
@@ -462,35 +516,14 @@ export default function App() {
               example={example}
               viewCatalog={() => setPage('Catalog')}
             />
-            {chosen ? (
-              <div role="status" className="action">
-                <div className="eyebrow">Offer checked</div>
-                <div className="advice">
-                  <h2>
-                    {chosen.name} · ₹{chosen.price}
-                  </h2>
-                  Ready to show the customer. No order placed.
-                </div>
-              </div>
-            ) : (
-              <Action session={session} comparison={comparison} />
-            )}
-            {comparison && (
-              <Rescue
-                key={comparison.product.id}
-                decision={comparison}
-                locked={busy || recording}
-                replace={replace}
-                select={setSelected}
-                close={() => setComparison(null)}
-              />
-            )}
-            <fieldset className="grid" disabled={busy}>
+
+            <fieldset className="copilot" disabled={busy}>
+              {/* Column 1: Live Conversation */}
               <section className="panel talk">
                 <div className="spread">
                   <h2>
                     <MessageCircle />
-                    Conversation
+                    Live conversation
                   </h2>
                   <select
                     disabled={recording}
@@ -599,39 +632,102 @@ export default function App() {
                   </small>
                 )}
               </section>
-              <Review
-                session={session}
-                lib={lib}
-                edit={edit}
-                confirm={confirm}
-                busy={busy || recording}
-              />
+
+              {/* Column 2: Next Best Action + Shortlist */}
+              <div className="copilotCenter">
+                {chosen ? (
+                  <div role="status" className="action">
+                    <div className="eyebrow">Offer checked</div>
+                    <div className="advice">
+                      <h2>
+                        {chosen.name} · ₹{chosen.price}
+                      </h2>
+                      Ready to show the customer. No order placed.
+                    </div>
+                  </div>
+                ) : (
+                  <Action session={session} comparison={comparison} />
+                )}
+                {comparison && (
+                  <Rescue
+                    key={comparison.product.id}
+                    decision={comparison}
+                    locked={busy || recording}
+                    replace={replace}
+                    select={setSelected}
+                    close={() => setComparison(null)}
+                  />
+                )}
+                {busy && <p role="status">Checking details…</p>}
+                {!recording && session.result && session.result.matches.length > 0 && (
+                  <section className="panel">
+                    <div className="spread">
+                      <h2>
+                        <Check />
+                        Top matches
+                      </h2>
+                      <div className="line">
+                        {session.result.matches.length > 1 && (
+                          <button onClick={() => setComparingFrames(session.result.matches)}>
+                            <Columns2 size={15} />
+                            Compare
+                          </button>
+                        )}
+                        <button onClick={() => setPage('Catalog')}>
+                          Catalog
+                          <ChevronRight size={15} />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="copilotMatches">
+                      {session.result.matches.map((item) => (
+                        <Frame key={item.id} item={item} select={setSelected} />
+                      ))}
+                    </div>
+                  </section>
+                )}
+                {!comparison && (!session.result || !session.result.matches.length) && (
+                  <section className="panel">
+                    <h2>Shortlist preview</h2>
+                    <p className="empty">
+                      {session.confirmed
+                        ? 'No frames passed all hard rules. Ask which requirement the customer wants to relax.'
+                        : 'Confirm prescription status and preferences in Customer context to unlock eligible matches.'}
+                    </p>
+                  </section>
+                )}
+              </div>
+
+              {/* Column 3: Customer Context */}
+              <Review session={session} lib={lib} edit={edit} confirm={confirm} busy={busy || recording} />
             </fieldset>
-            <DecisionMap session={session} comparison={comparison} chosen={chosen} />
-            {busy && <p role="status">Checking details…</p>}
-            {!recording && session.result && session.result.matches.length > 0 && (
-              <>
-                <div className="spread heading">
-                  <h2>
-                    <Check />
-                    Matching frames
-                  </h2>
-                  <button onClick={() => setPage('Catalog')}>
-                    View catalog
-                    <ChevronRight size={16} />
-                  </button>
+
+            {/* Full-width Mistake Prevention Alert Bar */}
+            {activeMistakes.length > 0 && (
+              <div role="alert" className="mistakeBanner">
+                <div className="line">
+                  <ShieldAlert size={19} />
+                  <strong>Mistake prevention alert</strong>
                 </div>
-                <div className="frames picks">
-                  {session.result.matches.map((item) => (
-                    <Frame key={item.id} item={item} select={setSelected} />
-                  ))}
-                </div>
-              </>
+                {activeMistakes.map((m, idx) => (
+                  <div className="mistakeItem" key={idx}>
+                    <b>{m.title}</b> — {m.message}
+                    <div className="speechline">Suggested response: “{m.script}”</div>
+                  </div>
+                ))}
+              </div>
             )}
+
+            <DecisionMap
+              session={session}
+              comparison={comparison}
+              chosen={chosen}
+              context={session.context}
+            />
           </>
         )}
         <footer>
-          Simulated stock and delivery · Frame prices only
+          Caralays · Simulated stock and delivery · Frame prices only
           {lib.hosted && ' · Public demo, use fictional details only'}
         </footer>
         {selected && (
@@ -654,6 +750,16 @@ export default function App() {
             record={(offer, discount) =>
               capture(session, 'Offer', offer.product.name + ' · ' + offer.status, { offer, discount })
             }
+          />
+        )}
+        {comparingFrames && (
+          <CompareDialog
+            frames={comparingFrames}
+            close={() => setComparingFrames(null)}
+            select={(item) => {
+              setComparingFrames(null)
+              setSelected(item)
+            }}
           />
         )}
       </main>

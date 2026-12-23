@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { History, RotateCcw, Play, ShieldCheck, Trash2 } from 'lucide-react'
-import { Coaching } from './DecisionMap'
+import { FlaskConical, History, Play, RotateCcw, ShieldCheck, Sliders, Trash2 } from 'lucide-react'
+import { CoachingReport } from './DecisionMap'
 import { api, display } from './api'
 
 const labels = {
@@ -17,11 +17,20 @@ export function Replay({ events, restore, clear, sessionId }) {
   const [saved, setSaved] = useState([])
   const [showSummary, setShowSummary] = useState(false)
   const [savedNotice, setSavedNotice] = useState('')
+  const [simBudget, setSimBudget] = useState('')
+  const [simDays, setSimDays] = useState('')
+  const [simRx, setSimRx] = useState('')
+  const [simInStock, setSimInStock] = useState(true)
+  const [simResult, setSimResult] = useState(null)
+  const [simError, setSimError] = useState('')
+  const [simBusy, setSimBusy] = useState(false)
+
   useEffect(() => {
     api('replay?limit=25')
       .then((data) => setSaved(data.events || []))
       .catch((e) => setSavedNotice(e.message))
   }, [events.length])
+
   async function removeSaved(eventId) {
     try {
       await fetch('/api/replay/' + encodeURIComponent(eventId), { method: 'DELETE' })
@@ -40,7 +49,32 @@ export function Replay({ events, restore, clear, sessionId }) {
       setSavedNotice(e.message)
     }
   }
+
   const event = events[index]
+
+  async function runSimulation(e) {
+    e.preventDefault()
+    if (!event) return
+    setSimBusy(true)
+    setSimError('')
+    try {
+      const data = await api('simulate', {
+        needs: event.snapshot.needs,
+        budget_override: Number(simBudget) || null,
+        max_days_override: Number(simDays) || null,
+        rx_override: simRx || null,
+        in_stock_only: simInStock,
+        product_id: event.offer?.product?.id || null,
+        discount: Number(event.discount) || 0,
+      })
+      setSimResult(data)
+    } catch (err) {
+      setSimError(err.message)
+    } finally {
+      setSimBusy(false)
+    }
+  }
+
   const offers = events.filter((e) => e.offer)
   const times = events.filter((e) => e.type === 'Turn').map((e) => e.snapshot.log.at(-1).elapsed_ms)
   const avg = times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) + ' ms' : '—'
@@ -50,18 +84,20 @@ export function Replay({ events, restore, clear, sessionId }) {
     ['Offers blocked', offers.filter((e) => e.offer.status === 'Blocked').length],
     ['Manager reviews', offers.filter((e) => e.offer.status === 'Manager review').length],
   ]
+
   return (
     <>
       <div className="spread heading">
         <div>
-          <h1>Decision history</h1>
-          <small>Last 100 events in this tab. Refreshing clears the history.</small>
+          <h1>Conversation Time Machine</h1>
+          <small>Replay any moment, test what-if conditions, and inspect rule-based coaching.</small>
         </div>
         <button
           disabled={!events.length}
           onClick={() => {
             clear()
             setIndex(-1)
+            setSimResult(null)
           }}
         >
           Clear history
@@ -78,87 +114,189 @@ export function Replay({ events, restore, clear, sessionId }) {
       {!event ? (
         <div className="empty">Start a consultation to capture decisions.</div>
       ) : (
-        <div className="grid">
-          <section className="panel">
-            <h2>
-              <History />
-              Timeline
-            </h2>
-            <div className="timeline">
-              {events.map((e, i) => (
-                <button key={i} className={i === index ? 'current' : ''} onClick={() => setIndex(i)}>
-                  <small>
-                    {e.time} · {e.type}
-                  </small>
-                  {e.title}
-                </button>
-              ))}
-            </div>
-          </section>
-          <section className="panel snapshot">
-            <div className="spread">
+        <>
+          <div className="grid">
+            <section className="panel">
               <h2>
-                Step {index + 1} of {events.length}
+                <History />
+                Timeline
               </h2>
-              <button onClick={() => restore(event.snapshot)}>
-                <RotateCcw size={16} />
-                Resume here
+              <div className="timeline">
+                {events.map((e, i) => (
+                  <button
+                    key={i}
+                    className={i === index ? 'current' : ''}
+                    onClick={() => {
+                      setIndex(i)
+                      setSimResult(null)
+                    }}
+                  >
+                    <small>
+                      {e.time} · {e.type}
+                    </small>
+                    {e.title}
+                  </button>
+                ))}
+              </div>
+            </section>
+            <section className="panel snapshot">
+              <div className="spread">
+                <h2>
+                  Step {index + 1} of {events.length}
+                </h2>
+                <button onClick={() => restore(event.snapshot)}>
+                  <RotateCcw size={16} />
+                  Resume here
+                </button>
+              </div>
+              <input
+                aria-label="Replay step"
+                type="range"
+                min="0"
+                max={events.length - 1}
+                value={index}
+                onChange={(e) => {
+                  setIndex(Number(e.target.value))
+                  setSimResult(null)
+                }}
+              />
+              <h3>{event.title}</h3>
+              {event.type === 'Turn' && (
+                <>
+                  <div className="bubble">{event.snapshot.log.at(-1).text}</div>
+                  {event.snapshot.log.at(-1).warnings.map((w) => (
+                    <div className="warning" key={w}>
+                      {w}
+                    </div>
+                  ))}
+                  {event.snapshot.log.at(-1).changes.map((c) => (
+                    <p key={c.field}>
+                      {labels[c.field]} · {display(c.field, c.before)} → {display(c.field, c.after)}
+                    </p>
+                  ))}
+                </>
+              )}
+              {event.offer && (
+                <div className="warning">
+                  Requested discount {event.discount}%
+                  {event.offer.reasons.map((r) => (
+                    <div key={r}>{r}</div>
+                  ))}
+                </div>
+              )}
+              {Object.entries(labels).map(([k, v]) => (
+                <div className="spread row" key={k}>
+                  <small>{v}</small>
+                  <b>{display(k, event.snapshot.needs[k])}</b>
+                </div>
+              ))}
+              {event.snapshot.result && (
+                <p>
+                  {event.snapshot.result.eligible} eligible · {event.snapshot.result.ms} ms for catalog
+                  checks
+                </p>
+              )}
+            </section>
+          </div>
+
+          <section className="panel whatIfPanel">
+            <h2>
+              <Sliders size={18} />
+              What-If simulator (Step {index + 1})
+            </h2>
+            <small>
+              Change budget, delivery deadline, prescription, or stock availability to see how this
+              decision changes.
+            </small>
+            <form onSubmit={runSimulation}>
+              <div className="fields">
+                <label>
+                  Budget override (₹)
+                  <input
+                    type="number"
+                    min="1"
+                    max="1000000"
+                    placeholder={event.snapshot.needs.budget ?? 'Keep'}
+                    value={simBudget}
+                    onChange={(e) => setSimBudget(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Max delivery days
+                  <input
+                    type="number"
+                    min="1"
+                    max="30"
+                    placeholder={event.snapshot.needs.max_days ?? 'Keep'}
+                    value={simDays}
+                    onChange={(e) => setSimDays(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Prescription status
+                  <select value={simRx} onChange={(e) => setSimRx(e.target.value)}>
+                    <option value="">Keep ({event.snapshot.needs.rx})</option>
+                    <option value="Unknown">Unknown</option>
+                    <option value="Verified">Verified</option>
+                    <option value="Missing">Missing</option>
+                    <option value="Not required">Not required</option>
+                  </select>
+                </label>
+                <label className="line">
+                  <input
+                    type="checkbox"
+                    checked={!simInStock}
+                    onChange={(e) => setSimInStock(!e.target.checked)}
+                  />
+                  <small>Assume all frames in stock</small>
+                </label>
+              </div>
+              <button className="primary" disabled={simBusy}>
+                {simBusy ? 'Simulating…' : 'Simulate decision delta'}
               </button>
-            </div>
-            <input
-              aria-label="Replay step"
-              type="range"
-              min="0"
-              max={events.length - 1}
-              value={index}
-              onChange={(e) => setIndex(Number(e.target.value))}
-            />
-            <h3>{event.title}</h3>
-            {event.type === 'Turn' && (
-              <>
-                <div className="bubble">{event.snapshot.log.at(-1).text}</div>
-                {event.snapshot.log.at(-1).warnings.map((w) => (
-                  <div className="warning" key={w}>
-                    {w}
-                  </div>
-                ))}
-                {event.snapshot.log.at(-1).changes.map((c) => (
-                  <p key={c.field}>
-                    {labels[c.field]} · {display(c.field, c.before)} → {display(c.field, c.after)}
-                  </p>
-                ))}
-              </>
-            )}
-            {event.offer && (
-              <div className="warning">
-                Requested discount {event.discount}%
-                {event.offer.reasons.map((r) => (
-                  <div key={r}>{r}</div>
-                ))}
+            </form>
+            {simError && <div className="warning">{simError}</div>}
+            {simResult && (
+              <div className="duo">
+                <div className="compareProduct">
+                  <small>Before</small>
+                  <h3>{simResult.before.action}</h3>
+                  <p>{simResult.before.eligible} eligible frames</p>
+                  {simResult.offer_delta && (
+                    <small>
+                      Offer {simResult.offer_delta.product_id}:{' '}
+                      <b>{simResult.offer_delta.before_status}</b>
+                    </small>
+                  )}
+                </div>
+                <div className="compareProduct preferred">
+                  <small>After simulation</small>
+                  <h3>{simResult.after.action}</h3>
+                  <p>{simResult.after.eligible} eligible frames</p>
+                  {simResult.offer_delta && (
+                    <small>
+                      Offer {simResult.offer_delta.product_id}:{' '}
+                      <b>{simResult.offer_delta.after_status}</b>
+                      {simResult.offer_delta.eta_label
+                        ? ' · ETA ' + simResult.offer_delta.eta_label
+                        : ''}
+                    </small>
+                  )}
+                </div>
               </div>
-            )}
-            {Object.entries(labels).map(([k, v]) => (
-              <div className="spread row" key={k}>
-                <small>{v}</small>
-                <b>{display(k, event.snapshot.needs[k])}</b>
-              </div>
-            ))}
-            {event.snapshot.result && (
-              <p>
-                {event.snapshot.result.eligible} eligible · {event.snapshot.result.ms} ms for catalog
-                checks
-              </p>
             )}
           </section>
-        </div>
+        </>
       )}
-      <Coaching
+
+      <CoachingReport
         events={events}
         inspect={(i) => {
           setIndex(i)
           document.querySelector('.snapshot')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
         }}
       />
+
       <section className="panel">
         <div className="spread">
           <h2>Saved decision metadata</h2>
@@ -176,52 +314,53 @@ export function Replay({ events, restore, clear, sessionId }) {
           />
           <small>Show opt-in coaching summary across saved consultations</small>
         </label>
-        {showSummary && (() => {
-          const blocked = saved.filter((i) => i.status === 'Blocked').length
-          const escalations = saved.filter((i) => i.status === 'Manager review').length
-          const timed = saved.map((i) => i.elapsed_ms).filter((v) => typeof v === 'number')
-          const avgSaved = timed.length
-            ? Math.round(timed.reduce((a, b) => a + b, 0) / timed.length) + ' ms'
-            : '—'
-          const reasonCounts = {}
-          for (const item of saved) {
-            for (const reason of item.reasons || []) {
-              reasonCounts[reason] = (reasonCounts[reason] || 0) + 1
+        {showSummary &&
+          (() => {
+            const blocked = saved.filter((i) => i.status === 'Blocked').length
+            const escalations = saved.filter((i) => i.status === 'Manager review').length
+            const timed = saved.map((i) => i.elapsed_ms).filter((v) => typeof v === 'number')
+            const avgSaved = timed.length
+              ? Math.round(timed.reduce((a, b) => a + b, 0) / timed.length) + ' ms'
+              : '—'
+            const reasonCounts = {}
+            for (const item of saved) {
+              for (const reason of item.reasons || []) {
+                reasonCounts[reason] = (reasonCounts[reason] || 0) + 1
+              }
             }
-          }
-          const topReasons = Object.entries(reasonCounts)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 3)
-          return (
-            <div className="panel">
-              <div className="metrics">
-                <div>
-                  <small>Saved events</small>
-                  <h2>{saved.length}</h2>
+            const topReasons = Object.entries(reasonCounts)
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, 3)
+            return (
+              <div className="panel">
+                <div className="metrics">
+                  <div>
+                    <small>Saved events</small>
+                    <h2>{saved.length}</h2>
+                  </div>
+                  <div>
+                    <small>Blocked offers</small>
+                    <h2>{blocked}</h2>
+                  </div>
+                  <div>
+                    <small>Manager reviews</small>
+                    <h2>{escalations}</h2>
+                  </div>
+                  <div>
+                    <small>Mean latency</small>
+                    <h2>{avgSaved}</h2>
+                  </div>
                 </div>
-                <div>
-                  <small>Blocked offers</small>
-                  <h2>{blocked}</h2>
-                </div>
-                <div>
-                  <small>Manager reviews</small>
-                  <h2>{escalations}</h2>
-                </div>
-                <div>
-                  <small>Mean latency</small>
-                  <h2>{avgSaved}</h2>
-                </div>
+                {topReasons.length > 0 && (
+                  <small>
+                    Top recurring guard reasons:{' '}
+                    {topReasons.map(([r, c]) => r + ' (' + c + ')').join(' · ')}
+                  </small>
+                )}
+                <small>Aggregate rule patterns only — not an employee performance score.</small>
               </div>
-              {topReasons.length > 0 && (
-                <small>
-                  Top recurring guard reasons:{' '}
-                  {topReasons.map(([r, c]) => r + ' (' + c + ')').join(' · ')}
-                </small>
-              )}
-              <small>Aggregate rule patterns only — not an employee performance score.</small>
-            </div>
-          )
-        })()}
+            )
+          })()}
         {savedNotice && <div role="status">{savedNotice}</div>}
         {!saved.length && <div className="empty">No persisted events yet.</div>}
         {saved.map((item) => (
@@ -325,6 +464,10 @@ export function Evaluation({ frames, source, policyVersion }) {
   const [ranAt, setRanAt] = useState(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [labReport, setLabReport] = useState(null)
+  const [labBusy, setLabBusy] = useState(false)
+  const [labError, setLabError] = useState('')
+
   async function run() {
     setPending(true)
     setError('')
@@ -338,6 +481,20 @@ export function Evaluation({ frames, source, policyVersion }) {
       setPending(false)
     }
   }
+
+  async function runLab() {
+    setLabBusy(true)
+    setLabError('')
+    try {
+      const data = await api('evaluate/coverage?include_benchmark=true')
+      setLabReport(data)
+    } catch (e) {
+      setLabError(e.message)
+    } finally {
+      setLabBusy(false)
+    }
+  }
+
   const proofPayload = {
     generated_at: ranAt,
     source: source || 'unknown',
@@ -347,20 +504,83 @@ export function Evaluation({ frames, source, policyVersion }) {
     total: rows.length,
     checks: rows,
   }
+
   return (
     <>
       <div className="spread heading">
         <div>
-          <h1>Evaluation</h1>
+          <h1>Evaluation Lab</h1>
           <small>
-            Nine synthetic scenarios exercise the running API. Time includes network latency.
+            Run live policy checks, 100-transcript coverage, and synthetic benchmarks.
           </small>
         </div>
-        <button className="primary" disabled={pending} onClick={run}>
-          <Play size={16} />
-          {pending ? 'Running…' : 'Run checks'}
-        </button>
+        <div className="line">
+          <button disabled={labBusy} onClick={runLab}>
+            <FlaskConical size={16} />
+            {labBusy ? 'Scanning…' : 'Run transcript lab'}
+          </button>
+          <button className="primary" disabled={pending} onClick={run}>
+            <Play size={16} />
+            {pending ? 'Running…' : 'Run checks'}
+          </button>
+        </div>
       </div>
+
+      {labError && <div className="warning">{labError}</div>}
+      {labReport && (
+        <section className="panel">
+          <h2>
+            <FlaskConical />
+            Transcript coverage &amp; benchmark ({labReport.source})
+          </h2>
+          <small>Aggregate counts only — zero raw transcript text exposed. Paid model cost: ₹0.</small>
+          <div className="metrics">
+            <div className="panel">
+              <small>Conversations</small>
+              <h2>{labReport.unlabelled_coverage.conversations}</h2>
+            </div>
+            <div className="panel">
+              <small>Price mentions</small>
+              <h2>{labReport.unlabelled_coverage.with_price_mentions}</h2>
+            </div>
+            <div className="panel">
+              <small>Extraction time</small>
+              <h2>{labReport.unlabelled_coverage.total_extraction_ms} ms</h2>
+            </div>
+            <div className="panel">
+              <small>Rules benchmark</small>
+              <h2>
+                {labReport.benchmark_rules.exact_matches} / {labReport.benchmark_rules.tested}
+              </h2>
+            </div>
+          </div>
+          <div className="chips">
+            {Object.entries(labReport.unlabelled_coverage.suggestions_by_field).map(([k, v]) => (
+              <span key={k}>
+                {k}: {v}
+              </span>
+            ))}
+            <span>Warnings: {labReport.unlabelled_coverage.with_warnings}</span>
+            <span>
+              Median: {labReport.benchmark_rules.median_ms} ms · p95:{' '}
+              {labReport.benchmark_rules.p95_ms} ms
+            </span>
+          </div>
+          {labReport.benchmark_rules.failures?.length > 0 ? (
+            <div className="warning">
+              <b>Failed decisions</b>
+              {labReport.benchmark_rules.failures.map((f) => (
+                <div key={f.case}>
+                  Case {f.case}: {JSON.stringify(f.differences)}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="good">0 failed decisions on the 20 synthetic development cases.</div>
+          )}
+        </section>
+      )}
+
       <section className="panel">
         <h2>
           <ShieldCheck />
@@ -400,7 +620,7 @@ export function Evaluation({ frames, source, policyVersion }) {
         )}
       </section>
       <p className="empty">
-        Rules only · No paid model calls · These checks do not measure accuracy on store transcripts.
+        Rules only · No paid model calls · Coverage counts do not measure accuracy without labels.
       </p>
     </>
   )

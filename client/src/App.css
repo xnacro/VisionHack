@@ -1133,3 +1133,167 @@ footer {
     display: none;
   }
 }
+
+/* 3-column Live Copilot layout */
+main.wideMain {
+  width: min(1320px, 95%);
+}
+.copilot {
+  border: 0;
+  padding: 0;
+  margin: 0 0 18px;
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.1fr) minmax(0, 0.95fr);
+  align-items: start;
+}
+.copilotCenter {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.copilot .action {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 18px 20px;
+}
+.copilot .advice {
+  border-left: 0;
+  padding-left: 0;
+}
+.suggestedScript {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-left: 3px solid #75b7ff;
+  background: #ffffff14;
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: #edf5ff;
+}
+.copilotMatches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.copilotMatches .frame:nth-child(3) {
+  grid-column: span 2;
+}
+.mistakeBanner {
+  background: #fff1ed;
+  border: 1px solid #f5b9a3;
+  color: #7c240c;
+  border-radius: 18px;
+  padding: 16px 20px;
+  margin: 0 0 18px;
+}
+.mistakeItem {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.mistakeBanner .speechline {
+  margin: 6px 0 0;
+  background: #ffffffc9;
+  border-left-color: #c24b22;
+  color: #4b1d0c;
+}
+
+/* Live Customer Knowledge Graph */
+.kgPanel {
+  margin: 0 0 20px;
+}
+.kgStage {
+  margin: 14px 0;
+}
+.kgTier {
+  display: flex;
+  justify-content: center;
+}
+.kgRoot {
+  background: #000042;
+  color: #f4f8ff;
+  border-radius: 14px;
+  padding: 10px 22px;
+  text-align: center;
+  min-width: 220px;
+}
+.kgRoot small {
+  color: #9ed2ff;
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+.kgLinks {
+  width: 100%;
+  height: 26px;
+  display: block;
+}
+.kgLinks path {
+  stroke: #95b8f0;
+  stroke-width: 2;
+  fill: none;
+}
+.kgNodeSet {
+  border-color: #4f94f0;
+  background: #f4f9ff;
+}
+.kgPanel .flow div small {
+  color: inherit;
+  opacity: 0.78;
+  font-size: 11px;
+}
+
+/* Compare shortlisted frames modal */
+dialog.compareModal {
+  width: min(860px, 94vw);
+}
+.compareGrid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  margin-top: 14px;
+}
+.compareGrid .glasses {
+  float: none;
+  width: 85%;
+  max-width: 170px;
+  margin: 0 auto 8px;
+}
+
+/* Replay What-If simulator & coaching checklist */
+.whatIfPanel {
+  margin: 0 0 20px;
+}
+.coachChecklist {
+  margin: 14px 0;
+}
+.coachChecklist span.good,
+.coachChecklist span.warning {
+  margin: 0;
+  padding: 5px 10px;
+}
+
+@media (max-width: 1120px) {
+  .copilot {
+    grid-template-columns: 1fr 1fr;
+  }
+  .contextCard {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 780px) {
+  .copilot,
+  .copilotMatches {
+    grid-template-columns: 1fr;
+  }
+  .contextCard,
+  .copilotMatches .frame:nth-child(3) {
+    grid-column: auto;
+  }
+  .kgLinks {
+    display: none;
+  }
+}

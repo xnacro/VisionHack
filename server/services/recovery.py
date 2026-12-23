@@ -1,4 +1,5 @@
 from .guards import guard, review
+from .promises import eta_date_label
 
 
 def _lookup_stock(stock_provider, products, store_id):
@@ -57,4 +58,17 @@ def compare(products, proposed, offer, stock_provider=None, max_age_seconds=900)
                 "same": [k for k in ("size", "shape", "color") if item[k] and item[k] == proposed[k]],
             }
         )
-    return {**result, "alternatives": alternatives, "eligible_alternatives": len(eligible)}
+    return {
+        **result,
+        "proposed_eta_label": eta_date_label(proposed_days) if proposed_days else None,
+        "alternatives": [
+            {
+                **alt,
+                "eta_label": eta_date_label(alt["product"]["days"])
+                if alt["product"].get("days")
+                else None,
+            }
+            for alt in alternatives
+        ],
+        "eligible_alternatives": len(eligible),
+    }

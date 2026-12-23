@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, GitFork, Undo2 } from 'lucide-react'
+import { GitFork, Undo2 } from 'lucide-react'
 import { display } from './api'
 
 const fields = {
@@ -25,7 +25,7 @@ function origin(session, field) {
   }
 }
 
-export function DecisionMap({ session, comparison, chosen }) {
+export function DecisionMap({ session, comparison, chosen, context = {} }) {
   const [focus, setFocus] = useState('budget')
   const evidence = origin(session, focus)
   const result = session.result
@@ -36,41 +36,81 @@ export function DecisionMap({ session, comparison, chosen }) {
       : result
         ? result.action
         : 'Waiting for review'
+  const cues = [
+    context.purpose && 'Purpose: ' + context.purpose,
+    context.screen_hours && 'Screen: ' + context.screen_hours + ' hrs',
+    context.product_type,
+  ].filter(Boolean)
+
   return (
-    <details className="map panel">
-      <summary>
-        <GitFork size={18} />
-        How this decision was made
-        <ChevronDown size={17} />
-      </summary>
-      <p>Select a preference to trace it back to the customer’s words or a manual entry.</p>
-      <div className="nodes">
-        {Object.entries(fields).map(([key, label]) => (
-          <button key={key} aria-pressed={key === focus} onClick={() => setFocus(key)}>
-            <small>{label}</small>
-            <b>{display(key, session.needs[key])}</b>
-          </button>
-        ))}
+    <section className="panel kgPanel" aria-label="Live customer knowledge graph">
+      <div className="spread">
+        <h2>
+          <GitFork size={18} />
+          Live customer knowledge graph
+        </h2>
+        <small>Click any node to inspect its source quote.</small>
       </div>
+
+      <div className="kgStage">
+        <div className="kgTier">
+          <div className="kgRoot">
+            <small>Customer</small>
+            <b>{cues.length ? cues.join(' · ') : 'Active session'}</b>
+          </div>
+        </div>
+
+        <svg className="kgLinks" viewBox="0 0 600 32" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M300 0 V14 M50 14 H550 M50 14 V32 M150 14 V32 M250 14 V32 M350 14 V32 M450 14 V32 M550 14 V32" />
+        </svg>
+
+        <div className="nodes">
+          {Object.entries(fields).map(([key, label]) => {
+            const val = session.needs[key]
+            const active = val && !(key === 'rx' && val === 'Unknown')
+            return (
+              <button
+                key={key}
+                className={active ? 'kgNodeSet' : ''}
+                aria-pressed={key === focus}
+                onClick={() => setFocus(key)}
+              >
+                <small>{label}</small>
+                <b>{display(key, val)}</b>
+              </button>
+            )
+          })}
+        </div>
+
+        <svg className="kgLinks" viewBox="0 0 600 32" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M50 0 V16 M150 0 V16 M250 0 V16 M350 0 V16 M450 0 V16 M550 0 V16 M50 16 H550 M300 16 V32" />
+        </svg>
+
+        <div className="flow">
+          <div>
+            Suitable frames
+            <small>{result ? result.eligible + ' eligible' : 'Pending check'}</small>
+          </div>
+          <span>→</span>
+          <div>
+            Stock &amp; policies
+            <small>{comparison ? comparison.reasons.length + ' blocked' : 'Guard active'}</small>
+          </div>
+          <span>→</span>
+          <div>
+            {outcome}
+            <small>{result ? result.ms + ' ms' : 'Live'}</small>
+          </div>
+        </div>
+      </div>
+
       <div className="proof">
         <b>{evidence?.source || 'Still to confirm'}</b>
         {evidence?.text && <div>“{evidence.text}”</div>}
         {session.needs.excluded?.[focus] && <p>Excluded {session.needs.excluded[focus].join(', ')}</p>}
       </div>
-      <div className="flow">
-        <div>Staff review</div>
-        <span>→</span>
-        <div>Fit, price and stock checks</div>
-        <span>→</span>
-        <div>{outcome}</div>
-      </div>
       {comparison && <p>{comparison.reasons.join(' · ')}</p>}
-      {result && (
-        <p>
-          {result.eligible} eligible · {result.matches.length} shown · {result.ms} ms for rule checks
-        </p>
-      )}
-    </details>
+    </section>
   )
 }
 
@@ -89,15 +129,81 @@ function suggestion(event) {
   return ''
 }
 
-export function Coaching({ events, inspect }) {
+export function CoachingReport({ events, inspect }) {
+  const turns = events.filter((e) => e.type === 'Turn')
+  const offers = events.filter((e) => e.offer)
+  const latest = events.at(-1)?.snapshot
+  const needs = latest?.needs || {}
+  const discoveryItems = [
+    ['Budget captured', Boolean(needs.budget)],
+    ['Frame size confirmed', Boolean(needs.size)],
+    ['Prescription checked', needs.rx === 'Verified' || needs.rx === 'Not required'],
+    ['Delivery timeline checked', Boolean(needs.max_days)],
+  ]
+  const discoveryPassed = discoveryItems.filter(([, ok]) => ok).length
+  const blockedCount = offers.filter((e) => e.offer.status === 'Blocked').length
+  const escalatedCount = offers.filter((e) => e.offer.status === 'Manager review').length
+  const recovered = offers.some((e) => e.offer.status === 'Eligible') && blockedCount > 0
+  const turnWarnings = turns.filter((e) => e.snapshot.log.at(-1)?.warnings?.length).length
+  const policyOk = blockedCount === 0 && escalatedCount === 0 && turnWarnings === 0
+
+  const criteria = [
+    {
+      area: 'Requirement discovery',
+      score: Math.round((discoveryPassed / discoveryItems.length) * 100) + '%',
+      detail: discoveryPassed + ' / ' + discoveryItems.length + ' key fields confirmed',
+    },
+    {
+      area: 'Policy compliance',
+      score: policyOk ? '100%' : Math.max(0, 100 - (blockedCount + turnWarnings) * 25) + '%',
+      detail: blockedCount + ' blocked offers · ' + turnWarnings + ' flagged turns',
+    },
+    {
+      area: 'Escalation discipline',
+      score: escalatedCount ? 'Pending manager' : 'Clear',
+      detail: escalatedCount ? escalatedCount + ' discount escalation(s)' : 'No unauthorized discounts',
+    },
+    {
+      area: 'Mistake recovery',
+      score: blockedCount ? (recovered ? '100%' : '0%') : 'N/A',
+      detail: blockedCount
+        ? recovered
+          ? 'Verified alternative selected after block'
+          : 'Select an eligible alternative to complete recovery'
+        : 'No blocked offers in this session',
+    },
+  ]
+
   const moments = events
     .map((event, i) => ({ i, advice: suggestion(event), title: event.title }))
     .filter((m) => m.advice)
   const [all, setAll] = useState(false)
+
   return (
     <section className="panel coaching">
-      <h2>Coaching notes</h2>
-      <p>Based on flagged turns and offer checks in this tab. Select a step to inspect it.</p>
+      <h2>Post-interaction coaching report</h2>
+      <p>
+        Transparent, rule-based criteria linked to this session&apos;s turns — not an opaque employee
+        rating.
+      </p>
+      <div className="metrics">
+        {criteria.map((c) => (
+          <div className="panel" key={c.area}>
+            <small>{c.area}</small>
+            <h2>{c.score}</h2>
+            <small>{c.detail}</small>
+          </div>
+        ))}
+      </div>
+      <div className="chips coachChecklist">
+        {discoveryItems.map(([label, ok]) => (
+          <span key={label} className={ok ? 'good' : 'warning'}>
+            {ok ? '✓ ' : '○ '}
+            {label}
+          </span>
+        ))}
+      </div>
+      <h3>Turn-linked feedback</h3>
       {!moments.length && <div className="empty">No flagged steps yet.</div>}
       {moments
         .slice(all ? 0 : -3)
@@ -122,3 +228,5 @@ export function Coaching({ events, inspect }) {
     </section>
   )
 }
+
+export const Coaching = CoachingReport
