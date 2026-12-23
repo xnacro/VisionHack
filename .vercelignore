@@ -1,0 +1,10 @@
+server/private/
+docx/
+.venv/
+**/.env*
+**/node_modules/
+**/__pycache__/
+client/dist/
+*.sqlite3
+*.wav
+*.webm

@@ -7,7 +7,7 @@ from ..services.guards import review
 from ..services.context import update
 from ..services.speech import ready
 from ..repositories.catalog import PRACTICE, DEMO, load
-from ..services.language import MODEL, available, interpret
+from ..services.language import LOCAL, MODEL, available, interpret
 from ..services.recommendations import decide
 
 router = APIRouter(prefix="/api")
@@ -18,7 +18,7 @@ options = {k: sorted({p[k] for p in products if p[k]}) for k in ("color","shape"
 
 @router.get("/library")
 def library():
-    return {"ids": list(transcripts), "count": len(products), "demo": DEMO,
+    return {"hosted": not LOCAL, "ids": list(transcripts), "count": len(products), "demo": DEMO,
             "source": "Practice catalog" if PRACTICE else "Synthetic demo",
             "options": options, "voice": ready(), "model": MODEL if available() else None}
 

@@ -96,3 +96,4 @@ dialog p{margin:10px 0 16px}
 .snapshot .bubble{max-height:160px;overflow:auto}
 .snapshot p{margin:10px 0}
 @media(max-width:800px){.metrics{grid-template-columns:1fr 1fr}.tabs{gap:2px}.tabs button{flex-direction:column;gap:4px;padding:7px 5px}}
+.demoNote{margin-bottom:12px;color:#5647ac}

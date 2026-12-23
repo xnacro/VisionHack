@@ -151,6 +151,7 @@ export default function App() {
       <span className="source"><i/>{lib.source}</span>
     </nav></header>
     <main>
+      {lib.hosted && <small className="demoNote">Public demo · Use fictional details only. Local voice and Qwen are available in the desktop setup.</small>}
       {error && <div role="alert" className="warning">{error}</div>}
       {page==='Replay' && <Replay events={events} restore={restore} clear={()=>setEvents([])}/>}
       {page==='Evaluate' && <Evaluation frames={lib.frames}/>}
