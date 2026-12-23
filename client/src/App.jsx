@@ -1,14 +1,14 @@
 import {useEffect, useRef, useState} from 'react'
-import {ArrowRight, AudioLines, Check, ChevronRight, Glasses, MessageCircle, Plus, Send, ShieldCheck, SlidersHorizontal, Sparkles, UserRound} from 'lucide-react'
+import {ArrowRight, Check, ChevronRight, MessageCircle, Send, ShieldCheck, SlidersHorizontal, Sparkles, UserRound} from 'lucide-react'
 import {api, empty, display} from './api'
-import {History, FlaskConical} from 'lucide-react'
+import {Navigation, Desk} from './Desk'
+import '@fontsource-variable/outfit'
 import {Replay, Evaluation} from './History'
 import Voice from './Voice'
 import {Catalog, Frame, Offer} from './Catalog'
 import '@fontsource-variable/manrope'
 import './App.css'
 
-const pages = [['Consultation',MessageCircle], ['Catalog',Glasses], ['Replay',History], ['Evaluate',FlaskConical]]
 const rx = ['Unknown','Verified','Missing','Not required']
 const blank = {needs:empty,log:[],source:'',confirmed:false,result:null}
 const instructions = {
@@ -27,11 +27,8 @@ function Action({session}) {
     (result.eligible ? result.eligible+' eligible frames, sorted by price.' :
       !needs.budget || !needs.size ? 'Confirm the missing detail with the customer.' : 'No exact match. Keep the confirmed limits until the customer agrees to a change.')
   return <div className={alert?"action attention":"action"} aria-live="polite">
-    <svg viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true">
-      {Array.from({length:28},(_,i)=><path key={i} d={'M0 '+(i*4+95)+' C160 '+(180-i*8)+' 235 '+(i*10-150)+' 410 '+(i*3+35)} />)}
-    </svg>
-    <div className="eyebrow"><Sparkles size={16}/>Next best action</div>
-    <h2>{words}</h2><div>{note}</div>
+    <div className="eyebrow"><Sparkles size={18}/>Next best action</div>
+    <div className="advice"><h2>{words}</h2><div>{note}</div></div>
   </div>
 }
 
@@ -40,7 +37,7 @@ function Review({session,lib,edit,confirm,busy}) {
   return <section className="panel review">
     <h2><SlidersHorizontal/>Customer preferences</h2>
     <div className="fields">
-      <label>Frame budget (₹)<input type="number" placeholder="Ask customer" min="1" max="1000000" value={needs.budget??''}
+      <label>Frame budget (₹)<input id="frame-limit" type="number" placeholder="Ask customer" min="1" max="1000000" value={needs.budget??''}
         onChange={e=>edit('budget',Number(e.target.value)||null)}/></label>
       {['size','shape','color','rx'].map(k=><label key={k}>
         {k==='rx'?'Prescription status':'Frame '+k}
@@ -149,24 +146,19 @@ export default function App() {
       capture(reviewed,'Catalog check',result.action)
     })
   }
-  if(!lib)return <main>{error||'Opening Caralays…'}</main>
+  if(!lib)return <main><section className="panel">
+    {error ? <><h2>Couldn’t reach the local service</h2><p className="empty">{error}. Restart Caralays with the project launcher, then retry.</p>
+      <button onClick={()=>window.location.reload()}>Retry</button></> : 'Opening Caralays…'}
+  </section></main>
   return <>
-    <header><nav>
-      <div className="brand"><AudioLines/>Caralays</div>
-      <div className="tabs">{pages.map(([title,Icon])=><button key={title} disabled={busy||recording} className={page===title?'active':''} onClick={()=>setPage(title)}><Icon size={17}/>{title}</button>)}</div>
-      <span className="source"><i/>{lib.source}</span>
-    </nav></header>
+    <Navigation page={page} setPage={setPage} locked={busy||recording} source={lib.source} reset={reset}/>
     <main>
-      {lib.hosted && <small className="demoNote">Public demo · Use fictional details only. Local voice and Qwen are available in the desktop setup.</small>}
       {error && <div role="alert" className="warning">{error}</div>}
       {page==='Replay' && <Replay events={events} restore={restore} clear={()=>setEvents([])}/>}
       {page==='Evaluate' && <Evaluation frames={lib.frames}/>}
       {page==='Catalog' && <Catalog frames={lib.frames} select={setSelected}/>}
       {page==='Consultation' && <>
-        <div className="spread heading"><div><h1>Store consultation</h1>
-          <small>{lib.count} frames · Simulated stock and delivery · Frame prices only</small></div>
-          <button disabled={busy||recording} onClick={reset}><Plus size={18}/>New consultation</button>
-        </div>
+        <Desk session={session} lib={lib} locked={busy||recording} viewCatalog={()=>setPage('Catalog')}/>
         <Action session={session}/>
         <fieldset className="grid" disabled={busy}>
           <section className="panel talk">
@@ -189,7 +181,7 @@ export default function App() {
               </div>
             </div>
             {lib.voice && <small>Local microphone · Get consent first. Review each recording before sending.</small>}
-            {lib.model?<label className="line"><input type="checkbox" checked={model} onChange={e=>setModel(e.target.checked)}/>Use local {lib.model} for new turns</label>:<small>Rule-based extraction · Review before confirming</small>}
+            {lib.model?<label className="line"><input type="checkbox" checked={model} onChange={e=>setModel(e.target.checked)}/>Use local {lib.model} for new turns</label>:<small>{lib.hosted?'Public demo · Use fictional details only':'Rule-based extraction · Review before confirming'}</small>}
           </section>
           <Review session={session} lib={lib} edit={edit} confirm={confirm} busy={busy||recording}/>
         </fieldset>
@@ -199,6 +191,7 @@ export default function App() {
           <div className="frames picks">{session.result.matches.map(item=><Frame key={item.id} item={item} select={setSelected}/>)}</div>
         </>}
       </>}
+      <footer>Simulated stock and delivery · Frame prices only{lib.hosted && ' · Public demo, use fictional details only'}</footer>
       {selected && <Offer item={selected} needs={session.needs} close={()=>setSelected(null)} record={(offer,discount)=>capture(session,'Offer',offer.product.name+' · '+offer.status,{offer,discount})}/>}
     </main>
   </>
