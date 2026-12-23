@@ -43,3 +43,18 @@ class ContextTests(TestCase):
         self.assertEqual(tomorrow.max_days, 1)
         new = update(Turn(previous=tomorrow, text="Within 3 days is fine"), {})
         self.assertEqual(new["needs"].max_days, 3)
+
+    def test_rejected_color_cannot_enter_shortlist(self):
+        from server.services.guards import guard
+        turn = Turn(text="Not black please", previous=self.original)
+        n = update(turn, {})["needs"]
+        self.assertEqual(n.excluded, {"color": ["Black"]})
+        self.assertFalse(n.color)
+        n.size = "Medium"
+        frame = dict(color="Black", shape="Round", size="Medium", stock=1, price=1000)
+        self.assertTrue(guard(frame, n))
+        self.assertFalse(guard(dict(frame, color="Blue"), n))
+        allowed = update(Turn(text="Actually black is fine", previous=n), {})["needs"]
+        self.assertFalse(allowed.excluded)
+        self.assertFalse(guard(frame, allowed))
+        self.assertEqual(n.excluded, {"color": ["Black"]})

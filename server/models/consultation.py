@@ -3,6 +3,7 @@ from typing import Literal
 
 class Needs(BaseModel):
     budget: int | None = Field(None, ge=1, le=1000000)
+    excluded: dict[Literal["color", "shape", "size"], list[str]] = Field(default_factory=dict)
     color: str = Field("", max_length=50)
     shape: str = Field("", max_length=50)
     size: str = Field("", max_length=50)

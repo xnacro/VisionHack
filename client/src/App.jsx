@@ -37,6 +37,10 @@ function Review({session,lib,edit,confirm,busy}) {
   const {needs,result}=session
   return <fieldset disabled={busy} className="panel review">
     <h2><SlidersHorizontal/>Customer preferences</h2>
+    {Object.entries(needs.excluded||{}).map(([field,values])=><div className="warning spread" key={field}>
+      Exclude {field} · {values.join(', ')}
+      <button onClick={()=>edit('excluded',Object.fromEntries(Object.entries(needs.excluded).filter(([k])=>k!==field)))}>Remove</button>
+    </div>)}
     <div className="fields">
       <label>Frame budget (₹)<input id="frame-limit" type="number" placeholder="Ask customer" min="1" max="1000000" value={needs.budget??''}
         onChange={e=>edit('budget',Number(e.target.value)||null)}/></label>

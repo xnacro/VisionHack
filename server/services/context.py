@@ -11,9 +11,11 @@ def update(turn: Turn, options):
     customer = turn.speaker != "Associate"
     analysis = interpret(turn.text, options, customer and turn.use_model)
     proposed = analysis.pop("needs")
-    needs = previous.model_copy()
+    needs = previous.model_copy(deep=True)
     changes = []
     if customer:
+        for field, values in proposed.excluded.items():
+            needs.excluded[field] = sorted(set(needs.excluded.get(field, [])) | set(values))
         proposed.max_days = delivery_limit(turn.text)
         for field in ("budget", "shape", "color", "size", "max_days"):
             value = getattr(proposed, field)
@@ -25,6 +27,10 @@ def update(turn: Turn, options):
                 value = None if field == "budget" else ""
             elif not value:
                 continue
+            if value and value in needs.excluded.get(field, []):
+                needs.excluded[field].remove(value)
+                if not needs.excluded[field]:
+                    del needs.excluded[field]
             before = getattr(previous, field)
             if value != before:
                 changes.append({"field": field, "before": before, "after": value})
