@@ -12,3 +12,7 @@ class Needs(BaseModel):
 class Input(BaseModel):
     use_model: bool = False
     text: str = Field(min_length=1, max_length=20000)
+
+class Turn(Input):
+    previous: Needs = Field(default_factory=Needs)
+    speaker: Literal["Customer", "Associate", "Transcript"] = "Customer"

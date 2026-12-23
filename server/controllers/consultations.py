@@ -2,7 +2,8 @@ from time import perf_counter
 
 from fastapi import APIRouter, HTTPException
 
-from ..models.consultation import Input, Needs
+from ..models.consultation import Input, Needs, Turn
+from ..services.context import update
 from ..repositories.catalog import DB, DEMO, load
 from ..services.language import MODEL, available, interpret
 from ..services.recommendations import decide
@@ -36,3 +37,8 @@ def check(needs: Needs):
     start = perf_counter()
     result = decide(products, needs)
     return {**result, "ms": round((perf_counter()-start)*1000, 2)}
+
+
+@router.post("/turn")
+def turn(data: Turn):
+    return update(data, options)
