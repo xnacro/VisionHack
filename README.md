@@ -23,3 +23,7 @@ Extract the sample preferences and check with Unknown prescription status. Confi
 Install test dependencies with `python -m pip install -r requirements-dev.txt`. Run `python -m unittest discover -s tests` and `npm.cmd --prefix client run lint`. The tests cover illustrative rules, not verified next-action labels. The input is a single unlabelled transcript. Possible price mentions are evidence for human review only. To compare a future local multilingual model with the rules, annotate customer requirements, supporting spans and expected actions, hold out whole conversations before tuning, and measure field accuracy, next-action accuracy, incorrect approvals, false blocks and latency on identical cases.
 
 
+
+### Reproduce the baseline
+
+Run `python -m scripts.evaluate` from the project root. It prints aggregate JSON and exits with a nonzero status if a synthetic scenario fails. The eight invented cases exercise budget, stock, sizing and prescription checks. Transcript counts measure how often the parser proposes a field. They cannot establish accuracy without labels. Timing covers local extraction only. No raw conversations or customer identifiers are printed.
