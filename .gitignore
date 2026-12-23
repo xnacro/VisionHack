@@ -4,3 +4,8 @@
 !.env.example
 __pycache__/
 /docx/
+/.venv/
+/.vercel/
+*.sqlite3
+*.wav
+*.webm

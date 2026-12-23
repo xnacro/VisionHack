@@ -10,4 +10,5 @@ class Needs(BaseModel):
 
 
 class Input(BaseModel):
+    use_model: bool = False
     text: str = Field(min_length=1, max_length=20000)

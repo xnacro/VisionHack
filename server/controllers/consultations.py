@@ -4,18 +4,19 @@ from fastapi import APIRouter, HTTPException
 
 from ..models.consultation import Input, Needs
 from ..repositories.catalog import DB, DEMO, load
-from ..services.extraction import extract
+from ..services.language import MODEL, available, interpret
 from ..services.recommendations import decide
 
 router = APIRouter(prefix="/api")
 transcripts, products = load()
+options = {k: sorted({p[k] for p in products if p[k]}) for k in ("color","shape","size")}
 
 
 @router.get("/library")
 def library():
     return {"ids": list(transcripts), "count": len(products), "demo": DEMO,
             "source": "Practice catalog" if DB.exists() else "Synthetic demo",
-            "options": {k: sorted({p[k] for p in products if p[k]}) for k in ("color","shape","size")}}
+            "options": options, "model": MODEL if available() else None}
 
 
 @router.get("/transcripts/{key}")
@@ -27,7 +28,7 @@ def transcript(key: int):
 
 @router.post("/extract")
 def parse(data: Input):
-    return extract(data.text)
+    return interpret(data.text, options, data.use_model)
 
 
 @router.post("/check")
