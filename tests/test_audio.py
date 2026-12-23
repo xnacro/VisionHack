@@ -53,3 +53,18 @@ class AudioTests(TestCase):
                 content=bytes(64000),
             )
             self.assertEqual(header_reply.status_code, 200)
+
+    def test_repetition_loop_filter(self):
+        from server.services.speech import _strip_repetition_loops
+
+        self.assertEqual(
+            _strip_repetition_loops(
+                "I'll be doing this way, I'll be doing this way, I'll be doing this way."
+            ),
+            "",
+        )
+        self.assertEqual(_strip_repetition_loops("Thank you for watching."), "")
+        self.assertEqual(
+            _strip_repetition_loops("Black rectangular frame under 2500"),
+            "Black rectangular frame under 2500",
+        )
