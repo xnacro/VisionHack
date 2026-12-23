@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {ArrowRight, AudioLines, Check, ChevronRight, Glasses, MessageCircle, Plus, Send, ShieldCheck, SlidersHorizontal, Sparkles, UserRound} from 'lucide-react'
 import {api, empty, display} from './api'
+import Voice from './Voice'
 import {Catalog, Frame, Offer} from './Catalog'
 import '@fontsource-variable/manrope'
 import './App.css'
@@ -78,6 +79,7 @@ export default function App() {
   const [text,setText]=useState('')
   const [speaker,setSpeaker]=useState('Customer')
   const [model,setModel]=useState(false)
+  const [recording,setRecording]=useState(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [selected,setSelected]=useState(null)
@@ -100,7 +102,7 @@ export default function App() {
     setSession(blank);setText('');setSpeaker('Customer');setError('');setPage('Consultation')
   }
   function send(message,source) {
-    if (!message.trim() || busy) return
+    if (!message.trim() || busy || recording) return
     run(async()=>{
       const prior=source ? blank : session
       const role=source?'Transcript':speaker
@@ -128,7 +130,7 @@ export default function App() {
   return <>
     <header><nav>
       <div className="brand"><AudioLines/>Caralays</div>
-      <div className="tabs">{pages.map(([title,Icon])=><button key={title} disabled={busy} className={page===title?'active':''} onClick={()=>setPage(title)}><Icon size={17}/>{title}</button>)}</div>
+      <div className="tabs">{pages.map(([title,Icon])=><button key={title} disabled={busy||recording} className={page===title?'active':''} onClick={()=>setPage(title)}><Icon size={17}/>{title}</button>)}</div>
       <span className="source"><i/>{lib.source}</span>
     </nav></header>
     <main>
@@ -137,13 +139,13 @@ export default function App() {
       {page==='Consultation' && <>
         <div className="spread heading"><div><h1>Store consultation</h1>
           <small>{lib.count} frames · Simulated stock and delivery · Frame prices only</small></div>
-          <button disabled={busy} onClick={reset}><Plus size={18}/>New consultation</button>
+          <button disabled={busy||recording} onClick={reset}><Plus size={18}/>New consultation</button>
         </div>
         <Action session={session}/>
         <fieldset className="grid" disabled={busy}>
           <section className="panel talk">
             <div className="spread"><h2><MessageCircle/>Conversation</h2>
-              <select aria-label="Load conversation" value={session.source} onChange={e=>choose(e.target.value)}>
+              <select disabled={recording} aria-label="Load conversation" value={session.source} onChange={e=>choose(e.target.value)}>
                 <option value="">New session</option><option value="sample">Sample request</option>
                 {lib.ids.map(id=><option value={id} key={id}>Transcript {id}</option>)}
               </select>
@@ -155,13 +157,15 @@ export default function App() {
               <div className="spread">
                 <select aria-label="Speaker" value={speaker} onChange={e=>setSpeaker(e.target.value)}><option>Customer</option><option>Associate</option></select>
                 <div className="line">
-                  <button className="primary" aria-label="Send message" disabled={!text.trim()} onClick={()=>send(text)}><Send size={16}/></button>
+                  {lib.voice && <Voice onBusy={setRecording} onError={setError} append={words=>setText(v=>(v+' '+words).trim())}/>}
+                  <button className="primary" aria-label="Send message" disabled={recording||!text.trim()} onClick={()=>send(text)}><Send size={16}/></button>
                 </div>
               </div>
             </div>
+            {lib.voice && <small>Local microphone · Get consent first. Review each recording before sending.</small>}
             {lib.model?<label className="line"><input type="checkbox" checked={model} onChange={e=>setModel(e.target.checked)}/>Use local {lib.model} for new turns</label>:<small>Rule-based extraction · Review before confirming</small>}
           </section>
-          <Review session={session} lib={lib} edit={edit} confirm={confirm} busy={busy}/>
+          <Review session={session} lib={lib} edit={edit} confirm={confirm} busy={busy||recording}/>
         </fieldset>
         {busy && <p role="status">Checking details…</p>}
         {session.result && session.result.matches.length>0 && <>

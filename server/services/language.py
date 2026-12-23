@@ -70,7 +70,7 @@ def interpret(text, options, use_model=False):
     for key in ("budget", "color", "shape", "size"):
         value = getattr(proposed, key)
         quote = proposed.evidence.get(key, "").strip()
-        if not value or not quote or quote not in text:
+        if not value or not quote or quote.casefold() not in text.casefold():
             continue
         if key != "budget" and value not in options[key]:
             continue

@@ -83,3 +83,5 @@ dialog p{margin:10px 0 16px}
   .grid{margin-top:14px;gap:14px}.fields{gap:14px 8px}.frames{grid-template-columns:1fr}.talk>.spread{flex-wrap:wrap}
   h2{font-size:16px}.talk select{max-width:136px}.line{gap:6px}.composer .primary{padding:10px}
 }
+.stop{color:#b02d32;background:#ffedee}
+@media(max-width:650px){.composer .spread{flex-wrap:wrap;gap:6px}.composer .line{margin-left:auto}}

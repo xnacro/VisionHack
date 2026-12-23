@@ -4,9 +4,11 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from .controllers.consultations import router
+from .controllers.audio import router as audio_router
 
 app = FastAPI(title="Caralays")
 app.include_router(router)
+app.include_router(audio_router)
 
 dist = Path(__file__).resolve().parents[1] / "client" / "dist"
 if dist.exists():

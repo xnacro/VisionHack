@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException
 from ..models.consultation import Input, Needs, Turn, Offer
 from ..services.guards import review
 from ..services.context import update
+from ..services.speech import ready
 from ..repositories.catalog import PRACTICE, DEMO, load
 from ..services.language import MODEL, available, interpret
 from ..services.recommendations import decide
@@ -19,7 +20,7 @@ options = {k: sorted({p[k] for p in products if p[k]}) for k in ("color","shape"
 def library():
     return {"ids": list(transcripts), "count": len(products), "demo": DEMO,
             "source": "Practice catalog" if PRACTICE else "Synthetic demo",
-            "options": options, "model": MODEL if available() else None}
+            "options": options, "voice": ready(), "model": MODEL if available() else None}
 
 
 @router.get("/transcripts/{key}")
