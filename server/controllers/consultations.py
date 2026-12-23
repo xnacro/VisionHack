@@ -5,6 +5,8 @@ from fastapi import APIRouter, HTTPException
 from ..models.consultation import Input, Needs, Turn, Offer
 from ..services.recovery import compare
 from ..services.context import update
+from ..services.validation import score_reviews
+from ..repositories.reviews import save
 from ..services.speech import ready
 from ..repositories.catalog import PRACTICE, DEMO, load
 from ..services.language import LOCAL, MODEL, available, interpret
@@ -60,3 +62,22 @@ def offer(data: Offer):
     start = perf_counter()
     decision = compare(products, product, data)
     return {**decision, "ms": round((perf_counter() - start) * 1000, 2)}
+
+
+@router.get("/reviews")
+def reviews():
+    if not PRACTICE:
+        raise HTTPException(404, "Practice data required")
+    return score_reviews(transcripts, options)
+
+
+@router.post("/reviews/{key}")
+def review_transcript(key: int, expected: Needs):
+    if not PRACTICE or key not in transcripts:
+        raise HTTPException(404, "Practice transcript required")
+    for field, values in options.items():
+        value = getattr(expected, field)
+        if value and value not in values:
+            raise HTTPException(422, "Choose a catalog value or leave the field blank.")
+    save(transcripts[key], expected)
+    return score_reviews(transcripts, options)

@@ -162,3 +162,6 @@ footer{text-align:center;color:#525579;font-size:12px;margin:18px 0}
 .listening{color:#a1213a;font-weight:720}
 .talk label.line{gap:6px}
 .talk input[type=checkbox]{margin:0;accent-color:#054cbf}
+.queue p,.queue h3,.queue [role=status]{margin:12px 0}
+.queue .bubble{max-height:260px;overflow:auto}
+.queue>.spread{flex-wrap:wrap}
