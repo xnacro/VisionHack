@@ -1,6 +1,7 @@
 import re
 
 from ..models.consultation import Needs
+from .asr_cleanup import clean_transcript
 from .budget import spending_limit
 
 TERMS = {
@@ -27,26 +28,36 @@ TERMS = {
     },
 }
 
+# Mask lens-coating terms before frame color extraction so "blue cut lens"
+# does NOT falsely filter catalog frames down to Color == Blue.
+LENS_COATING_MASK = re.compile(
+    r"\bblue\s*[- ]?(?:cut|light|block(?:er|ing)?|shield|filter)(?:\s+(?:lens(?:es)?|glasses|coating))?\b",
+    re.IGNORECASE,
+)
+
 
 def extract(text):
+    text = clean_transcript(text)
     text = re.sub(r"(?<=\d),(?=\d)", "", text.lower())
     budget, mentions, conflict = spending_limit(text)
     needs = Needs(budget=budget)
     warnings = []
+    scan_text = LENS_COATING_MASK.sub(" ", text)
     for key, choices in TERMS.items():
         hits = set()
         denied = set()
+        target = scan_text if key == "color" else text
         for value, pattern in sorted(choices.items(), key=lambda kv: -len(kv[0])):
-            matches = list(re.finditer(r"(?<!\w)(?:" + pattern + r")(?!\w)", text))
+            matches = list(re.finditer(r"(?<!\w)(?:" + pattern + r")(?!\w)", target))
             for match in reversed(matches):
-                before, after = text[: match.start()], text[match.end() :]
+                before, after = target[: match.start()], target[match.end() :]
                 if re.search(r"\b(?:no|not|avoid|without|except)\s+$", before) or re.match(
                     r"\s+(?:nahi|नहीं|नही)", after
                 ):
                     denied.add(value)
                 else:
                     hits.add(value)
-                text = before + " " + after
+                target = before + " " + after
         if denied:
             needs.excluded[key] = sorted(denied)
             hits -= denied

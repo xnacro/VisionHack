@@ -3,9 +3,10 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
+from pathlib import Path
 from .catalog import DB
 
-AUDIT_DB = DB.with_name("audit.sqlite3")
+AUDIT_DB = Path("/tmp/caralays_audit.sqlite3") if os.getenv("VERCEL") else DB.with_name("audit.sqlite3")
 DEFAULT_RETENTION_DAYS = int(os.getenv("CARALAYS_RETENTION_DAYS", "30"))
 
 

@@ -1,60 +1,69 @@
-import { Plus, Sparkles } from 'lucide-react'
+import { ArrowUpRight, Plus, Sparkles } from 'lucide-react'
 import { price } from './api'
 
 const pages = ['Consultation', 'Catalog', 'Replay', 'Evaluate', 'Governance']
 
 export function Navigation({ page, setPage, locked, source, reset }) {
   return (
-    <header className="gHeader">
-      <nav className="gNav">
-        <div className="gBrand">
-          <img src="/caralays.svg" alt="" width="30" height="30" />
-          <span>Caralays</span>
-          <span className="gSourcePill">
-            <i />
-            {source}
-          </span>
+    <header>
+      <nav>
+        <div className="brand">
+          <img src="/caralays.svg" alt="" width="40" height="40" />
+          <div>
+            Caralays
+            <small>
+              <i />
+              {source}
+            </small>
+          </div>
         </div>
-        <div className="gTabs" role="tablist" aria-label="Primary navigation">
+        <div className="tabs">
           {pages.map((title) => (
             <button
               key={title}
-              role="tab"
-              aria-selected={page === title}
               aria-current={page === title ? 'page' : undefined}
               disabled={locked}
               onClick={() => setPage(title)}
             >
+              <span className="folder" aria-hidden="true" />
               {title}
             </button>
           ))}
         </div>
-        <button className="gNewBtn" disabled={locked} onClick={reset}>
-          <Plus size={16} />
-          New session
+        <button className="new" disabled={locked} onClick={reset}>
+          <Plus size={17} />
+          New consultation
         </button>
       </nav>
     </header>
   )
 }
 
-export function Desk({ session, lib, locked, example }) {
+export function Desk({ session, lib, locked, viewCatalog }) {
   const budget = session.needs.budget
   return (
-    <div className="gSubbar">
-      <div className="gSubTitle">
-        <h1>Store copilot</h1>
-        <span className="gMeta">
-          {lib.count} frames · Budget {budget ? price(budget) : 'unset'}
-          {session.confirmed && budget ? ' (confirmed)' : ''}
+    <div className="desk">
+      <button className="photo" disabled={locked} onClick={viewCatalog}>
+        <img src="/shades.svg" alt="" />
+        <span>
+          {lib.count} frames <ArrowUpRight size={14} />
         </span>
+      </button>
+      <div className="title">
+        <h1>
+          Store <mark>Copilot</mark>
+          <Sparkles aria-hidden="true" />
+        </h1>
       </div>
-      <div className="line">
-        <button className="gTonalBtn" disabled={locked} onClick={example}>
-          <Sparkles size={15} />
-          Try a live case
-        </button>
-      </div>
+      <button
+        className="memo"
+        disabled={locked}
+        onClick={() => document.getElementById('frame-limit')?.focus()}
+      >
+        <span>Frame budget</span>
+        <strong>{budget ? price(budget) : 'Ask first'}</strong>
+        <small>{session.confirmed && budget ? 'Confirmed' : 'Pending review'}</small>
+      </button>
     </div>
   )
 }

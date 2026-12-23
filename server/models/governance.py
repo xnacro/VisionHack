@@ -46,6 +46,16 @@ class ReplayEventIn(BaseModel):
     engine: str | None = Field(None, max_length=80)
     model_version: str | None = Field(None, max_length=80)
     elapsed_ms: float | None = Field(None, ge=0)
+    risk_tier: Literal["auto", "hitl", "blocked"] | None = None
+    trace: list[dict] = Field(default_factory=list, max_length=20)
+
+
+class CapturedEvalIn(BaseModel):
+    label: str = Field(min_length=1, max_length=120)
+    input_text: str = Field(min_length=1, max_length=2000)
+    speaker: Literal["Customer", "Associate", "Transcript"] = "Customer"
+    expected_tier: Literal["auto", "hitl", "blocked"] = "auto"
+    note: str = Field("", max_length=300)
 
 
 class PurgeRequest(BaseModel):

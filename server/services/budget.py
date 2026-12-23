@@ -37,11 +37,19 @@ PRICE = re.compile(
     re.IGNORECASE,
 )
 PREFIX = re.compile(
-    r"(?:\b(?:budget|below|under|up to|upto|max|maximum)|बजट)"
+    r"(?:\b(?:budget|below|under|up to|upto|max|maximum|within|less than|around)|बजट)"
     r"\s*(?:(?:is|of|hai|है)\s*)?[:=]?\s*$",
     re.IGNORECASE,
 )
-SUFFIX = re.compile(r"^\s*(?:तक|tak\b|ka budget\b|का बजट|budget\b)", re.IGNORECASE)
+SUFFIX = re.compile(
+    r"^\s*(?:तक|tak\b|के\s*अंदर|ke\s*andar\b|के\s*नीचे|ke\s*niche\b|ke\s*neeche\b|"
+    r"से\s*कम|se\s*kam\b|ka\s*budget\b|का\s*बजट|budget\b|mein\b|me\b)",
+    re.IGNORECASE,
+)
+NON_BUDGET_UNIT = re.compile(
+    r"^\s*(?:days?|din|दिन|dekh|hours?|hrs?|hr|घंटे|घंटा|ghante|weeks?|months?|years?|d\b)",
+    re.IGNORECASE,
+)
 
 
 def amount(match):
@@ -57,12 +65,20 @@ def spending_limit(text):
     amounts, mentions = set(), []
     for match in PRICE.finditer(text):
         left, right = text[: match.start()], text[match.end() :]
+        # Never confuse durations ("within 7 days", "within 3 din") or power ("-1D") with money.
+        if NON_BUDGET_UNIT.match(right):
+            continue
+        has_currency = match.group() != match["digits"]
+        # Require minimum realistic frame price when matched purely via weak "within"/"me" cue.
+        val = amount(match)
         explicit = PREFIX.search(left) or SUFFIX.match(right)
         if not explicit:
-            if match.group() != match["digits"]:
+            if has_currency:
                 mentions.append(match.group())
             continue
-        amounts.add(amount(match))
+        if not has_currency and val < 100 and not re.search(r"budget|बजट", left + right, re.IGNORECASE):
+            continue
+        amounts.add(val)
     budget = next(iter(amounts)) if len(amounts) == 1 else None
     if budget is not None and not 1 <= budget <= 1000000:
         budget = None

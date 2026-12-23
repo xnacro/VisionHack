@@ -6,9 +6,10 @@ from datetime import datetime, timezone
 from typing import Protocol
 from zlib import crc32
 
+from pathlib import Path
 from .catalog import DB
 
-STOCK_DB = DB.with_name("stock.sqlite3")
+STOCK_DB = Path("/tmp/caralays_stock.sqlite3") if os.getenv("VERCEL") else DB.with_name("stock.sqlite3")
 DEFAULT_MAX_AGE_SECONDS = int(os.getenv("CARALAYS_STOCK_MAX_AGE_SECONDS", "900"))
 
 

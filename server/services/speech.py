@@ -8,10 +8,12 @@ from .language import LOCAL
 lock = Lock()
 MODEL_CANDIDATES = ("small", "base", "tiny")
 DOMAIN_PROMPT = (
-    "Eyewear store consultation in English, Hindi, and Hinglish. "
-    "Terms: frame, budget, rupees, black, brown, transparent, blue, red, "
-    "rectangle, round, square, aviator, medium, wide, narrow, office, laptop, "
-    "hours, specs, chashma, prescription, eye test, delivery tomorrow, discount."
+    "Indian eyewear store consultation in Hinglish, Hindi, and English. "
+    "Common phrases: mujhe chashma chahiye, within 500 ke andar, budget 2500 rupees, "
+    "minus 1D power, blue cut lens, anti-glare, office laptop 9 hours, "
+    "black brown transparent blue red, rectangle round square aviator, "
+    "medium wide narrow, prescription verified, eye test, delivery tomorrow, "
+    "within 7 days delivery, 10 percent discount."
 )
 HALLUCINATION_PHRASES = {
     "thank you for watching",
@@ -110,4 +112,6 @@ def transcribe(audio, language):
             for p in parts
             if p.text.strip() and getattr(p, "no_speech_prob", 0.0) < 0.65
         ).strip()
-    return _strip_repetition_loops(raw)
+    from .asr_cleanup import clean_transcript
+
+    return clean_transcript(_strip_repetition_loops(raw))

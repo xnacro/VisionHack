@@ -25,7 +25,7 @@ function origin(session, field) {
   }
 }
 
-export function DecisionMap({ session, comparison, chosen, context = {} }) {
+export function DecisionMap({ session, comparison, chosen, context = {}, changedFields = [] }) {
   const [focus, setFocus] = useState('budget')
   const evidence = origin(session, focus)
   const result = session.result
@@ -60,7 +60,12 @@ export function DecisionMap({ session, comparison, chosen, context = {} }) {
           </div>
         </div>
 
-        <svg className="kgLinks" viewBox="0 0 600 32" preserveAspectRatio="none" aria-hidden="true">
+        <svg
+          className={changedFields.length || session.result ? 'kgLinks kgFlowActive' : 'kgLinks'}
+          viewBox="0 0 600 32"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
           <path d="M300 0 V14 M50 14 H550 M50 14 V32 M150 14 V32 M250 14 V32 M350 14 V32 M450 14 V32 M550 14 V32" />
         </svg>
 
@@ -68,10 +73,11 @@ export function DecisionMap({ session, comparison, chosen, context = {} }) {
           {Object.entries(fields).map(([key, label]) => {
             const val = session.needs[key]
             const active = val && !(key === 'rx' && val === 'Unknown')
+            const flashed = changedFields.includes(key)
             return (
               <button
                 key={key}
-                className={active ? 'kgNodeSet' : ''}
+                className={(active ? 'kgNodeSet ' : '') + (flashed ? 'kgNodeFlash' : '')}
                 aria-pressed={key === focus}
                 onClick={() => setFocus(key)}
               >
@@ -82,7 +88,12 @@ export function DecisionMap({ session, comparison, chosen, context = {} }) {
           })}
         </div>
 
-        <svg className="kgLinks" viewBox="0 0 600 32" preserveAspectRatio="none" aria-hidden="true">
+        <svg
+          className={changedFields.length || session.result ? 'kgLinks kgFlowActive' : 'kgLinks'}
+          viewBox="0 0 600 32"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
           <path d="M50 0 V16 M150 0 V16 M250 0 V16 M350 0 V16 M450 0 V16 M550 0 V16 M50 16 H550 M300 16 V32" />
         </svg>
 

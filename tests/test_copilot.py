@@ -69,3 +69,45 @@ class CopilotTests(TestCase):
         self.assertEqual(data["benchmark_rules"]["tested"], 20)
         # Ensure no raw transcript bodies leak into the aggregate report
         self.assertNotIn("text", data["unlabelled_coverage"])
+
+    def test_hinglish_asr_blue_cut_budget_delivery_regression(self):
+        noisy = (
+            "Haan mujhe Ek within 500 ke andar Ek chashma chaahiye jiska power "
+            "minus 1D rahega and ye blue katrilance rahega and within "
+            "mujhe 7 dekh karne deliver chaaahiye."
+        )
+        turn = update(Turn(text=noisy, speaker="Customer"), {})
+        self.assertEqual(turn["needs"].budget, 500)
+        self.assertEqual(turn["needs"].max_days, 7)
+        self.assertEqual(turn["needs"].color, "")
+        self.assertEqual(turn["context"]["product_type"], "Eyeglasses")
+        self.assertEqual(turn["context"]["lens_coating"], "Blue cut")
+        self.assertEqual(turn["context"]["power_mention"], "-1D")
+
+    def test_case_insensitive_guard_and_unified_stock_in_check(self):
+        from server.repositories.stock import SimulatedStockProvider, SqliteStockProvider
+        from server.services.guards import guard
+        from server.services.recommendations import decide
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        product = dict(
+            id="SKU-CASE",
+            name="Upper Color Frame",
+            color="BLACK",
+            shape="RECTANGLE",
+            size="Medium",
+            price=1200,
+            stock=2,
+            days=2,
+        )
+        needs = Needs(budget=1500, size="Medium", color="Black", shape="Rectangle", rx="Verified")
+        self.assertEqual(guard(product, needs), [])
+        with TemporaryDirectory() as directory:
+            provider = SqliteStockProvider(
+                Path(directory) / "stock.sqlite3",
+                fallback=SimulatedStockProvider({product["id"]: product}),
+            )
+            self.assertEqual(decide([product], needs, stock_provider=provider)["eligible"], 1)
+            provider.upsert(product["id"], "default", available_qty=0, eta_days=2, source="feed")
+            self.assertEqual(decide([product], needs, stock_provider=provider)["eligible"], 0)

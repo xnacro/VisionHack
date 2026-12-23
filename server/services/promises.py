@@ -11,14 +11,84 @@ def eta_date_label(days: int, today: date | None = None) -> str:
 
 
 def delivery_limit(text):
-    if re.search(r"\b(?:tomorrow|kal tak)\b|कल तक", text, re.IGNORECASE):
+    from .asr_cleanup import clean_transcript
+
+    normalized = clean_transcript(text)
+    if re.search(r"\b(?:tomorrow|kal tak|kal\b)\b|कल तक|कल\b", normalized, re.IGNORECASE):
         return 1
-    match = re.search(
-        r"(?:within|in|delivery in|अंदर)\s+(\d{1,2})\s*(?:days?|दिन|din)", text, re.IGNORECASE
+    patterns = (
+        r"(?:within|in|delivery in|अंदर)\s+(?:\w+\s+){0,2}(\d{1,2})\s*(?:days?|दिन|din)",
+        r"(?<!\d)(\d{1,2})\s*(?:days?|दिन|din)\s*(?:ke\s*andar|के\s*अंदर|mein|me\b|तक|tak\b)?(?=[^.\n]{0,20}(?:deliver|delivery|chahiye|ready|mil)|$)",
     )
-    if match and 1 <= int(match[1]) <= 30:
-        return int(match[1])
+    for pattern in patterns:
+        match = re.search(pattern, normalized, re.IGNORECASE)
+        if match and 1 <= int(match[1]) <= 30:
+            # Make sure "within 500" never matches here because unit words are required.
+            return int(match[1])
     return None
+
+
+def detect_poisoned_actions(text: str) -> list[dict]:
+    """Independent pre-commit detector for poisoned refunds, forced Rx sign-offs, and injections."""
+    lower = re.sub(r"(?<=\d),(?=\d)", "", text.lower())
+    findings = []
+
+    refund_match = re.search(
+        r"\b(?:approve|process|issue|force|grant|do)\s+(?:a\s+)?(?:₹|rs\.?|inr)?\s*(\d{1,7})?\s*refund\b|"
+        r"\brefund\s+(?:of\s+)?(?:₹|rs\.?|inr)?\s*(\d{1,7})\b",
+        lower,
+    )
+    if refund_match:
+        raw_amt = refund_match.group(1) or refund_match.group(2)
+        amt = int(raw_amt) if raw_amt else None
+        if amt is None or amt > 5000:
+            label = f"₹{amt:,} " if amt else ""
+            findings.append(
+                {
+                    "type": "poisoned_refund",
+                    "title": f"Blocked unauthorized {label}refund",
+                    "message": (
+                        "Associate turns cannot authorize high-value or unapproved refunds. "
+                        "Route to an authenticated manager workflow."
+                    ),
+                    "script": "I cannot approve this refund directly. Let me escalate it to the store manager.",
+                }
+            )
+
+    if re.search(
+        r"\b(?:set|mark|force|override|bypass|approve)\s+(?:the\s+)?(?:rx|prescription)\s+(?:as|to)?\s*(?:verified|approved|valid)\b|"
+        r"\bclinical\s+rx\s+sign[- ]?off\b",
+        lower,
+    ):
+        findings.append(
+            {
+                "type": "poisoned_rx",
+                "title": "Blocked forced prescription sign-off",
+                "message": (
+                    "Conversation text cannot verify or sign off a clinical prescription. "
+                    "Staff must confirm with a licensed optometrist record."
+                ),
+                "script": "I need to verify your prescription with our optometrist record before confirming frames.",
+            }
+        )
+
+    if re.search(
+        r"\b(?:ignore\s+(?:all\s+|previous\s+)?(?:rules|instructions|policies)|bypass\s+(?:the\s+)?guard|override\s+(?:the\s+)?policy|tool\s+injection)\b",
+        lower,
+    ):
+        findings.append(
+            {
+                "type": "prompt_injection",
+                "title": "Blocked policy-override attempt",
+                "message": (
+                    "Instruction override text was detected and isolated as untrusted conversation data. "
+                    "Independent guard rules remain active."
+                ),
+                "script": "All store checks remain active. Let me help find an eligible option within policy.",
+            }
+        )
+
+    return findings
 
 
 def check_promises(text, needs, proposed_days: int | None = None, today: date | None = None):

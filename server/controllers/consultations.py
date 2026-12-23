@@ -32,7 +32,22 @@ router = APIRouter(prefix="/api")
 transcripts, products = load()
 inventory = {p["id"]: p for p in products}
 stock_provider = build_stock_provider(inventory)
-options = {k: sorted({p[k] for p in products if p[k]}) for k in ("color", "shape", "size")}
+def _dedupe_options(rows):
+    out = {}
+    for key in ("color", "shape", "size"):
+        seen = {}
+        for row in rows:
+            raw = (row.get(key) or "").strip()
+            if not raw:
+                continue
+            norm = raw.casefold()
+            if norm not in seen or (seen[norm].isupper() and not raw.isupper()):
+                seen[norm] = raw
+        out[key] = sorted(seen.values(), key=str.casefold)
+    return out
+
+
+options = _dedupe_options(products)
 
 
 @router.get("/library")
@@ -68,8 +83,28 @@ def parse(data: Input):
 @router.post("/check")
 def check(needs: Needs):
     start = perf_counter()
-    result = decide(products, needs)
-    return {**result, "ms": round((perf_counter() - start) * 1000, 2)}
+    result = decide(products, needs, stock_provider=stock_provider)
+    total_ms = round((perf_counter() - start) * 1000, 2)
+    risk_tier = (
+        "auto"
+        if result["eligible"] > 0
+        else ("hitl" if needs.rx in ("Unknown", "Missing") else "blocked")
+    )
+    trace = [
+        {
+            "step": "stock_and_guard_check",
+            "ms": total_ms,
+            "cost_inr": 0.0,
+            "engine": "policy-v2",
+            "status": (
+                "allow"
+                if result["eligible"] > 0
+                else ("review" if risk_tier == "hitl" else "block")
+            ),
+            "summary": f"{len(products)} SKUs checked · {result['eligible']} eligible",
+        }
+    ]
+    return {**result, "risk_tier": risk_tier, "trace": trace, "ms": total_ms}
 
 
 @router.post("/turn")
@@ -89,7 +124,22 @@ def offer(data: Offer):
         raise HTTPException(404, "Unknown frame")
     start = perf_counter()
     decision = compare(products, product, data, stock_provider=stock_provider)
-    return {**decision, "ms": round((perf_counter() - start) * 1000, 2)}
+    total_ms = round((perf_counter() - start) * 1000, 2)
+    trace = [
+        {
+            "step": "offer_guard_and_recovery",
+            "ms": total_ms,
+            "cost_inr": 0.0,
+            "engine": "policy-v2",
+            "status": (
+                "allow"
+                if decision["status"] == "Eligible"
+                else ("review" if decision["status"] == "Manager review" else "block")
+            ),
+            "summary": f"{decision['status']} · {decision['eligible_alternatives']} alternatives",
+        }
+    ]
+    return {**decision, "trace": trace, "ms": total_ms}
 
 
 @router.get("/reviews")
@@ -120,7 +170,7 @@ def review_transcript(
 
 @router.post("/simulate")
 def simulate(body: SimulationRequest):
-    before = decide(products, body.needs)
+    before = decide(products, body.needs, stock_provider=stock_provider)
     updated_needs = body.needs.model_copy(deep=True)
     if body.budget_override is not None:
         updated_needs.budget = body.budget_override

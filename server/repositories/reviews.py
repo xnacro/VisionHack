@@ -4,9 +4,11 @@ from contextlib import closing
 from datetime import datetime, timezone
 from hashlib import sha256
 
+import os
+from pathlib import Path
 from .catalog import DB
 
-REVIEWS = DB.with_name("reviews.sqlite3")
+REVIEWS = Path("/tmp/caralays_reviews.sqlite3") if os.getenv("VERCEL") else DB.with_name("reviews.sqlite3")
 FIELDS = ("color", "shape", "size", "budget", "max_days")
 DEFAULT_META = {
     "rx": None,

@@ -5,9 +5,13 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
+import os
+from pathlib import Path
 from .catalog import DB
 
-APPROVALS_DB = DB.with_name("approvals.sqlite3")
+APPROVALS_DB = (
+    Path("/tmp/caralays_approvals.sqlite3") if os.getenv("VERCEL") else DB.with_name("approvals.sqlite3")
+)
 DEFAULT_TTL_MINUTES = 30
 
 

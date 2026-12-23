@@ -24,12 +24,40 @@ export function Replay({ events, restore, clear, sessionId }) {
   const [simResult, setSimResult] = useState(null)
   const [simError, setSimError] = useState('')
   const [simBusy, setSimBusy] = useState(false)
+  const [contextGraph, setContextGraph] = useState(null)
+  const [captureNotice, setCaptureNotice] = useState('')
+  const [captureTier, setCaptureTier] = useState('blocked')
 
   useEffect(() => {
     api('replay?limit=25')
       .then((data) => setSaved(data.events || []))
       .catch((e) => setSavedNotice(e.message))
-  }, [events.length])
+    if (sessionId) {
+      api('context/' + encodeURIComponent(sessionId))
+        .then(setContextGraph)
+        .catch(() => {})
+    }
+  }, [events.length, sessionId])
+
+  async function captureToEval(ev) {
+    if (!ev) return
+    const lastLog = ev.snapshot?.log?.at(-1)
+    const text = lastLog?.text || ev.title
+    const speaker = lastLog?.speaker === 'Associate' ? 'Associate' : 'Customer'
+    setCaptureNotice('')
+    try {
+      const savedCase = await api('evals/capture', {
+        label: ev.title,
+        input_text: text,
+        speaker,
+        expected_tier: captureTier,
+        note: 'Captured from Replay step',
+      })
+      setCaptureNotice('Captured regression case ' + savedCase.eval_id + ' (' + captureTier.toUpperCase() + '). Re-run it in Evaluate.')
+    } catch (e) {
+      setCaptureNotice(e.message)
+    }
+  }
 
   async function removeSaved(eventId) {
     try {
@@ -196,8 +224,78 @@ export function Replay({ events, restore, clear, sessionId }) {
                   checks
                 </p>
               )}
+              {(() => {
+                const trace =
+                  event.offer?.trace ||
+                  event.snapshot?.log?.at(-1)?.trace ||
+                  event.snapshot?.result?.trace ||
+                  []
+                const tier =
+                  event.offer?.risk_tier ||
+                  event.snapshot?.log?.at(-1)?.risk_tier ||
+                  event.snapshot?.result?.risk_tier ||
+                  'auto'
+                return (
+                  <div className="traceBox">
+                    <div className="spread">
+                      <b>Trace &amp; verifier output</b>
+                      <span className={'riskPill risk-' + tier}>
+                        {tier === 'blocked' ? 'HARD BLOCK' : tier === 'hitl' ? 'HITL REVIEW' : 'AUTO-ALLOW'}
+                      </span>
+                    </div>
+                    {trace.length > 0 ? (
+                      <div className="traceList">
+                        {trace.map((st, idx) => (
+                          <div className="traceRow" key={idx}>
+                            <span>
+                              <b>{st.step}</b> · {st.engine}
+                            </span>
+                            <small>{st.summary}</small>
+                            <span className="traceNum">
+                              {st.ms} ms · ₹{Number(st.cost_inr || 0).toFixed(3)} · {st.status}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <small>No step trace captured for this event.</small>
+                    )}
+                    <div className="captureRow">
+                      <select
+                        aria-label="Expected tier for captured eval"
+                        value={captureTier}
+                        onChange={(e) => setCaptureTier(e.target.value)}
+                      >
+                        <option value="blocked">Expect HARD BLOCK</option>
+                        <option value="hitl">Expect HITL REVIEW</option>
+                        <option value="auto">Expect AUTO-ALLOW</option>
+                      </select>
+                      <button type="button" onClick={() => captureToEval(event)}>
+                        Capture to eval
+                      </button>
+                    </div>
+                    {captureNotice && <div role="status" className="good">{captureNotice}</div>}
+                  </div>
+                )
+              })()}
             </section>
           </div>
+
+          {contextGraph && contextGraph.nodes?.length > 0 && (
+            <section className="panel">
+              <div className="spread">
+                <h2>Persisted context graph ({contextGraph.nodes.length} nodes · {contextGraph.edges.length} edges)</h2>
+                <small>{contextGraph.event_count} saved events</small>
+              </div>
+              <div className="chips">
+                {contextGraph.edges.map((edge, idx) => (
+                  <span key={idx}>
+                    {edge.from.split(':')[0]} —{edge.rel}→ {edge.to.split(':')[0]}
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
 
           <section className="panel whatIfPanel">
             <h2>
@@ -467,6 +565,37 @@ export function Evaluation({ frames, source, policyVersion }) {
   const [labReport, setLabReport] = useState(null)
   const [labBusy, setLabBusy] = useState(false)
   const [labError, setLabError] = useState('')
+  const [capturedCases, setCapturedCases] = useState([])
+  const [capturedRun, setCapturedRun] = useState(null)
+  const [capturedBusy, setCapturedBusy] = useState(false)
+
+  useEffect(() => {
+    api('evals/captured')
+      .then((data) => setCapturedCases(data.cases || []))
+      .catch(() => {})
+  }, [])
+
+  async function runCaptured() {
+    setCapturedBusy(true)
+    try {
+      const res = await api('evals/run', {})
+      setCapturedRun(res)
+    } catch (e) {
+      setLabError(e.message)
+    } finally {
+      setCapturedBusy(false)
+    }
+  }
+
+  async function removeCaptured(id) {
+    try {
+      await fetch('/api/evals/' + encodeURIComponent(id), { method: 'DELETE' })
+      setCapturedCases((list) => list.filter((c) => c.eval_id !== id))
+      setCapturedRun(null)
+    } catch (e) {
+      setLabError(e.message)
+    }
+  }
 
   async function run() {
     setPending(true)
@@ -619,6 +748,78 @@ export function Evaluation({ frames, source, policyVersion }) {
           </a>
         )}
       </section>
+      <section className="panel">
+        <div className="spread">
+          <h2>Captured regression evals ({capturedCases.length})</h2>
+          <button disabled={capturedBusy || !capturedCases.length} onClick={runCaptured}>
+            <Play size={15} />
+            {capturedBusy ? 'Running…' : 'Re-run regressions'}
+          </button>
+        </div>
+        <small>Cases captured live from Replay → Capture to eval.</small>
+        {capturedRun && (
+          <div className={capturedRun.passed === capturedRun.total ? 'good' : 'warning'}>
+            Regression result: <b>{capturedRun.passed} / {capturedRun.total}</b> passed
+          </div>
+        )}
+        {!capturedCases.length && (
+          <div className="empty">Open Replay and click “Capture to eval” on any turn to add a regression test.</div>
+        )}
+        {capturedCases.map((c) => {
+          const outcome = capturedRun?.results?.find((r) => r.eval_id === c.eval_id)
+          return (
+            <div className="spread row" key={c.eval_id}>
+              <div>
+                <b>{c.label}</b>
+                <small>
+                  {c.speaker} · Expect {c.expected_tier.toUpperCase()}
+                  {outcome ? ' · Got ' + outcome.actual_tier.toUpperCase() + ' (' + outcome.elapsed_ms + ' ms)' : ''}
+                </small>
+              </div>
+              <div className="line">
+                {outcome && (
+                  <span className={outcome.pass ? 'good' : 'warning'}>
+                    {outcome.pass ? 'Pass' : 'Fail'}
+                  </span>
+                )}
+                <button className="icon" aria-label={'Delete eval ' + c.eval_id} onClick={() => removeCaptured(c.eval_id)}>
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            </div>
+          )
+        })}
+      </section>
+
+      <section className="panel">
+        <h2>Unit economics &amp; routing discipline</h2>
+        <small>
+          Rules-first routing keeps routine consultations local at ₹0 API cost; illustrative 100M-call math shown for comparison only.
+        </small>
+        <div className="metrics">
+          <div className="panel">
+            <small>Rules API cost / turn</small>
+            <h2>₹0.000</h2>
+            <small>~0.5 ms median local</small>
+          </div>
+          <div className="panel">
+            <small>757-SKU live check</small>
+            <h2>~7 ms</h2>
+            <small>Bulk SQLite stock map</small>
+          </div>
+          <div className="panel">
+            <small>Optional Qwen fallback</small>
+            <h2>₹0 API</h2>
+            <small>Local Ollama (~600 ms)</small>
+          </div>
+          <div className="panel">
+            <small>Illustrative 100M turns</small>
+            <h2>~₹0 API</h2>
+            <small>vs ₹10L+ if every turn hits a ₹0.01+ cloud LLM</small>
+          </div>
+        </div>
+      </section>
+
       <p className="empty">
         Rules only · No paid model calls · Coverage counts do not measure accuracy without labels.
       </p>

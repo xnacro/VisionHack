@@ -273,7 +273,6 @@ export default function Voice({
   return stage === 'idle' ? (
     <button
       type="button"
-      className="gIconBtn"
       aria-label="Record a turn"
       disabled={!consented}
       title={
@@ -287,11 +286,11 @@ export default function Voice({
       }
       onClick={start}
     >
-      <Mic size={18} />
+      <Mic size={16} />
     </button>
   ) : (
-    <button type="button" className="gStopBtn" disabled={stage !== 'recording'} onClick={stop}>
-      <Square size={11} />
+    <button type="button" className="stop" disabled={stage !== 'recording'} onClick={stop}>
+      <Square size={12} />
       {stage === 'recording' ? 'Stop' : 'Transcribing…'}
     </button>
   )

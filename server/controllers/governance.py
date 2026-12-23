@@ -4,12 +4,13 @@ from ..models.governance import (
     ApprovalDecision,
     ApprovalRequest,
     ApprovalVerify,
+    CapturedEvalIn,
     PurgeRequest,
     ReplayEventIn,
     StockUpdate,
 )
 from ..repositories import approvals as approval_repo
-from ..repositories import audit, replay
+from ..repositories import audit, captured_evals, replay
 from ..services.auth import Actor, optional_or_required_actor, require_actor, require_roles
 from ..services.guards import POLICY_VERSION
 from . import consultations
@@ -160,9 +161,54 @@ def save_replay(
         engine=body.engine,
         model_version=body.model_version,
         elapsed_ms=body.elapsed_ms,
+        risk_tier=body.risk_tier,
+        trace=body.trace,
     )
     audit.log_event("replay_write", saved["event_id"], actor.user_id, actor.role)
     return saved
+
+
+@router.get("/context/{session_id}")
+def get_context_graph(
+    session_id: str,
+    actor: Actor = Depends(optional_or_required_actor),
+):
+    graph = replay.build_context_graph(session_id)
+    audit.log_event("context_graph_read", session_id, actor.user_id, actor.role)
+    return graph
+
+
+@router.post("/evals/capture")
+def capture_eval(
+    body: CapturedEvalIn,
+    actor: Actor = Depends(optional_or_required_actor),
+):
+    case = captured_evals.save_case(
+        label=body.label,
+        input_text=body.input_text,
+        speaker=body.speaker,
+        expected_tier=body.expected_tier,
+        note=body.note,
+    )
+    audit.log_event("eval_capture", case["eval_id"], actor.user_id, actor.role, body.expected_tier)
+    return case
+
+
+@router.get("/evals/captured")
+def list_captured_evals(limit: int = 100):
+    return {"cases": captured_evals.list_cases(limit=limit)}
+
+
+@router.post("/evals/run")
+def run_captured_evals():
+    return captured_evals.run_cases(consultations.options)
+
+
+@router.delete("/evals/{eval_id}")
+def delete_captured_eval(eval_id: str):
+    if not captured_evals.delete_case(eval_id):
+        raise HTTPException(404, "Captured eval not found")
+    return {"deleted": True, "eval_id": eval_id}
 
 
 @router.delete("/replay/{event_id}")
