@@ -35,7 +35,7 @@ function Action({session,comparison}) {
 
 function Review({session,lib,edit,confirm,busy}) {
   const {needs,result}=session
-  return <section className="panel review">
+  return <fieldset disabled={busy} className="panel review">
     <h2><SlidersHorizontal/>Customer preferences</h2>
     <div className="fields">
       <label>Frame budget (₹)<input id="frame-limit" type="number" placeholder="Ask customer" min="1" max="1000000" value={needs.budget??''}
@@ -54,7 +54,7 @@ function Review({session,lib,edit,confirm,busy}) {
     {result && <details><summary>Exclusion reasons · {result.ms} ms</summary>
       {Object.entries(result.checks).map(([k,n])=><div className="spread" key={k}>{k}<b>{n}</b></div>)}
       <small>A frame can fail more than one check.</small></details>}
-  </section>
+  </fieldset>
 }
 
 function Thread({log}) {
@@ -90,6 +90,7 @@ export default function App() {
   const [text,setText]=useState('')
   const [speaker,setSpeaker]=useState('Customer')
   const [model,setModel]=useState(false)
+  const [handsFree,setHandsFree]=useState(false)
   const [recording,setRecording]=useState(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -121,11 +122,7 @@ export default function App() {
     forgetOffer()
     setSession(blank);setText('');setSpeaker('Customer');setError('');setPage('Consultation')
   }
-  function send(message,source) {
-    if ((!message.trim() && !source) || busy || recording) return
-    run(async()=>{
-      if(source && source!=='sample') message=(await api('transcripts/'+source)).text
-      const prior=source ? blank : session
+  async function addTurn(message,prior,source) {
       const role=source?'Transcript':speaker
       const response=await api('turn',{text:message,speaker:role,previous:prior.needs,use_model:model})
       const keepCheck=role==='Associate' && !response.warnings.length
@@ -134,6 +131,13 @@ export default function App() {
       forgetOffer()
       setSession(next)
       capture(next,'Turn',role+' · '+(response.warnings.length ? response.warnings.length+' alerts' : response.engine))
+      return next
+  }
+  function send(message,source) {
+    if ((!message.trim() && !source) || busy || recording) return
+    run(async()=>{
+      if(source && source!=='sample') message=(await api('transcripts/'+source)).text
+      await addTurn(message,source ? blank : session,source)
       setText('')
     })
   }
@@ -221,20 +225,25 @@ export default function App() {
               <textarea aria-label="Message" placeholder={speaker==='Customer'?'Add the next customer request…':'Enter the price, discount or delivery promise…'} value={text} maxLength={20000} onChange={e=>setText(e.target.value)}
                 onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(text)}}}/>
               <div className="spread">
-                <select aria-label="Speaker" value={speaker} onChange={e=>setSpeaker(e.target.value)}><option>Customer</option><option>Associate</option></select>
+                <select disabled={recording} aria-label="Speaker" value={speaker} onChange={e=>setSpeaker(e.target.value)}><option>Customer</option><option>Associate</option></select>
                 <div className="line">
-                  {lib.voice && <Voice onBusy={setRecording} onError={setError} append={words=>setText(v=>(v+' '+words).trim())}/>}
+                  {lib.voice && <Voice live={handsFree} session={session} submit={addTurn} onBusy={setRecording} onError={setError} append={words=>setText(v=>(v+' '+words).trim())}/>}
                   <button className="primary" aria-label="Send message" disabled={recording||!text.trim()} onClick={()=>send(text)}><Send size={16}/></button>
                 </div>
               </div>
             </div>
-            {lib.voice && <small>Local microphone · Get consent first. Review each recording before sending.</small>}
-            {lib.model?<label className="line"><input type="checkbox" checked={model} onChange={e=>setModel(e.target.checked)}/>Use local {lib.model} for new turns</label>:<small>{lib.hosted?'Public demo · Use fictional details only':'Rule-based extraction · Review before confirming'}</small>}
+            {lib.voice && <>
+              <label className="line"><input type="checkbox" checked={handsFree} disabled={recording}
+                onChange={e=>setHandsFree(e.target.checked)}/>Hands-free turns</label>
+              <small className={recording?'listening':''}>{recording?'Microphone active or finishing · ': 'Get consent before recording. '}
+                {handsFree?'Pauses submit local turns as '+speaker+' for up to 3 minutes. Stop to switch speakers.':'Review up to 30 seconds of local dictation before sending.'}</small>
+            </>}
+            {lib.model?<label className="line"><input type="checkbox" disabled={recording} checked={model} onChange={e=>setModel(e.target.checked)}/>Use local {lib.model} for new turns</label>:<small>{lib.hosted?'Public demo · Use fictional details only':'Rule-based extraction · Review before confirming'}</small>}
           </section>
           <Review session={session} lib={lib} edit={edit} confirm={confirm} busy={busy||recording}/>
         </fieldset>
         {busy && <p role="status">Checking details…</p>}
-        {session.result && session.result.matches.length>0 && <>
+        {!recording && session.result && session.result.matches.length>0 && <>
           <div className="spread heading"><h2><Check/>Matching frames</h2><button onClick={()=>setPage('Catalog')}>View catalog<ChevronRight size={16}/></button></div>
           <div className="frames picks">{session.result.matches.map(item=><Frame key={item.id} item={item} select={setSelected}/>)}</div>
         </>}

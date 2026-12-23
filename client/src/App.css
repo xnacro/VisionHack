@@ -158,3 +158,7 @@ footer{text-align:center;color:#525579;font-size:12px;margin:18px 0}
 @media(max-width:760px){.duo{flex-direction:column;align-items:stretch}.duo>svg{transform:rotate(90deg);align-self:center}.promise .line{flex-wrap:wrap}.rescue .spread{flex-wrap:wrap}}
 
 .duo>svg{align-self:center}
+.review{margin:0}
+.listening{color:#a1213a;font-weight:720}
+.talk label.line{gap:6px}
+.talk input[type=checkbox]{margin:0;accent-color:#054cbf}
